@@ -657,6 +657,10 @@ const seed=()=>{const c=S.c.ingrid||(S.c.ingrid={hue:45,mr:[],mind:[]});c.combos
 const V_AFTER={"端の中ライズ後":"中サンライズ"};
 if(!S.seeded){seed();S.seeded=2;save()}
 if(S.seeded===1){const c=S.c.ingrid;(c&&c.combos||[]).forEach(o=>{if(o.vid&&V_AFTER[o.title])o.after=V_AFTER[o.title]});S.seeded=2;save()}
+// v9（12/03 コウの指示）：イングリッドの登録ずみコンボ・起き攻めをすべてモダン入力にする。
+// 屈強K はモダンの表に無く、同じ技がモダンでは「オービットキック（3+強）」なので置きかえる（公式フレーム表で発生10・ガード-12が同じ）
+const toModern=o=>{o.mode="M";const fx=a=>(a||[]).forEach(t=>{if(t.t==="move"&&t.n==="屈強K")t.n="オービットキック"});fx(o.toks);(o.br||[]).forEach(b=>fx(b.toks))};
+if(S.seeded===2){const c=S.c.ingrid;(c&&c.combos||[]).forEach(toModern);S.seeded=3;save()}
 // ===== 「このあと」 =====
 const lastMoves=toks=>{const r=[];for(let i=toks.length-1;i>=0;i--){const t=toks[i];if(t.t==="sep")break;if(t.t==="move"||t.t==="raw")r.push(t.n)}return r};
 const nextIds=x=>x.next||(x.oki?[x.oki]:[]);
