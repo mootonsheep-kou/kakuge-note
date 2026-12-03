@@ -1,0 +1,957 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>格ゲー練習ノート</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1e180e">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Kaku+Gothic+New:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 対戦前にテンションを上げる、キャラ選択画面のようなホーム
+   IDEA: 格ゲーのキャラ選択→VS画面。選んだキャラの色に画面全体が染まる（Material 3 の「絵から色を作る」考え方）
+   PICTURE: 斜めに切った大きなキャラ絵のパネル＋縁取りの大きな名前。その下に MR の折れ線グラフ
+   COLOUR and TYPE: キャラの色相 --h から、深い地・パネル・差し色を作る。差し色は1色だけ／Dela Gothic One＋Zen Kaku Gothic New
+   LAYOUT: スマホ1列。キャラ絵 → MR → 今日の練習 → 意識すること → 下のタブ */
+:root{--h:45;color-scheme:dark;
+--bg:hsl(var(--h) 28% 8%);--panel:hsl(var(--h) 24% 13%);--panel2:hsl(var(--h) 22% 18%);
+--ink:hsl(var(--h) 30% 95%);--sub:hsl(var(--h) 12% 68%);--acc:hsl(var(--h) 92% 60%);--accd:hsl(var(--h) 80% 42%);--line:hsl(var(--h) 20% 24%)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Zen Kaku Gothic New",system-ui,sans-serif;overflow-x:clip;transition:background .5s}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.app{max-width:540px;margin:0 auto;padding:0 0 100px}
+.disp{font-family:"Dela Gothic One","Zen Kaku Gothic New",sans-serif;font-weight:400}
+button,input{font:inherit;font-size:16px;color:inherit}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 16px}
+.brand{font-size:14px;color:var(--sub);font-weight:700;letter-spacing:.04em}
+.pick{min-height:44px;display:flex;align-items:center;gap:8px;padding:0 14px;border-radius:99px;border:1px solid var(--line);background:var(--panel);cursor:pointer;font-weight:700}
+.pick i{width:12px;height:12px;border-radius:50%;background:var(--acc)}
+/* キャラ絵のパネル */
+.hero{position:relative;height:clamp(300px,82vw,400px);margin:0 12px;border-radius:18px;overflow:hidden;
+ background:radial-gradient(120% 90% at 80% 10%,hsl(var(--h) 85% 45% / .9),transparent 60%),linear-gradient(160deg,hsl(var(--h) 60% 22%),hsl(var(--h) 40% 10%) 70%);
+ clip-path:polygon(0 0,100% 0,100% 88%,0 100%)}
+.hero .lines{position:absolute;inset:0;width:100%;height:100%;opacity:.22}
+.hero img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 20%}
+.hero .shade{position:absolute;inset:auto 0 0 0;height:60%;background:linear-gradient(transparent,hsl(var(--h) 40% 6% / .92))}
+.hero .ghost{position:absolute;right:-6px;top:6px;font-size:clamp(72px,24vw,120px);line-height:.95;color:transparent;-webkit-text-stroke:2px hsl(var(--h) 90% 70% / .35);writing-mode:vertical-rl;letter-spacing:.02em;white-space:nowrap}
+.hero .name{position:absolute;left:18px;bottom:56px;right:18px}
+.hero .name small{display:block;font-size:13px;color:var(--acc);font-weight:900;letter-spacing:.1em}
+.hero .name b{display:block;font-size:clamp(34px,11vw,48px);line-height:1.05;text-shadow:0 3px 0 hsl(var(--h) 60% 8%)}
+.hero .imgbtn{position:absolute;left:14px;top:14px;min-height:44px;padding:0 14px;border-radius:99px;border:1px solid hsl(0 0% 100% / .35);background:hsl(var(--h) 30% 8% / .55);backdrop-filter:blur(6px);cursor:pointer;font-size:14px;font-weight:700}
+.gauge-chip{display:flex;align-items:center;gap:10px;margin:-26px 24px 0;position:relative;z-index:1;padding:10px 14px;border-radius:12px;background:var(--panel2);border:1px solid var(--line);font-size:14px}
+.gauge-chip .pips{display:flex;gap:4px;margin-left:auto}
+.gauge-chip .pips span{width:16px;height:16px;transform:rotate(45deg);border:2px solid var(--acc);border-radius:3px}
+.gauge-chip .pips span.on{background:var(--acc)}
+.gauge-chip button{min-height:36px;min-width:44px;border:0;background:none;color:var(--acc);font-weight:700;cursor:pointer;font-size:14px}
+.sec{margin:26px 16px 0}
+.sec h2{font-size:18px;margin:0 0 10px;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.sec h2 small{font-family:"Zen Kaku Gothic New";font-size:13px;color:var(--sub)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px}
+/* MR */
+.mrhead{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
+.mrnow{font-size:clamp(44px,14vw,60px);line-height:.9}
+.diff{font-size:14px;font-weight:700;margin-top:6px}.up{color:hsl(150 70% 60%)}.down{color:hsl(0 80% 68%)}
+.goalbox{text-align:right;font-size:13px;color:var(--sub)}
+.goalbox b{display:block;font-size:24px;color:var(--acc);font-family:"Dela Gothic One";font-weight:400;line-height:1.1}
+.fig{position:relative;height:190px;margin:12px -4px 4px}.fig svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.rec{display:flex;gap:8px;margin-top:10px}
+.rec input{flex:1;min-height:48px;border-radius:12px;border:2px solid var(--line);background:var(--bg);padding:0 12px}
+.btn{min-height:48px;padding:0 18px;border-radius:12px;border:0;background:var(--acc);color:hsl(var(--h) 60% 10%);font-weight:900;cursor:pointer}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.mini{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;font-size:13px;color:var(--sub);align-items:center}
+.mini button{min-height:40px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:none;cursor:pointer;font-size:13px}
+.empty{border:1px dashed var(--line);border-radius:14px;padding:18px;color:var(--sub);font-size:15px;text-align:center}
+.mind{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.mind li{padding:12px 14px;border-radius:12px;background:var(--panel);border-left:4px solid var(--acc)}
+.note{font-size:13px;color:var(--sub);margin:22px 16px 0}
+/* キャラ選択 */
+.sheet{position:fixed;inset:0;z-index:20;background:hsl(var(--h) 30% 4% / .7);display:none;align-items:flex-end}
+.sheet.on{display:flex}
+.sheet .in{width:100%;max-width:540px;margin:0 auto;max-height:86vh;overflow:auto;background:var(--bg);border-radius:20px 20px 0 0;padding:16px 14px 24px;border-top:1px solid var(--line)}
+.sheet h3{margin:4px 4px 12px;font-size:20px;display:flex;justify-content:space-between;align-items:center}
+.sheet h3 button{min-height:44px;min-width:44px;border:0;background:none;font-size:26px;cursor:pointer;color:var(--sub)}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.ch{position:relative;aspect-ratio:3/4;border-radius:10px;border:2px solid transparent;cursor:pointer;overflow:hidden;padding:0;
+ background:linear-gradient(165deg,hsl(var(--ch) 70% 45%),hsl(var(--ch) 50% 14%));display:flex;align-items:flex-end}
+.ch img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.ch span{position:relative;width:100%;padding:16px 4px 6px;font-size:12px;font-weight:900;line-height:1.2;text-align:center;background:linear-gradient(transparent,hsl(0 0% 0% / .75))}
+.ch.on{border-color:var(--acc);box-shadow:0 0 0 2px var(--bg),0 0 18px hsl(var(--h) 90% 60% / .6)}
+.form{display:none;gap:8px;margin-top:10px;flex-wrap:wrap}
+.form.on{display:flex}
+.form label{flex:1 1 130px;display:grid;font-size:13px;color:var(--sub)}
+.form input{min-height:44px;border-radius:10px;border:2px solid var(--line);background:var(--bg);padding:0 10px}
+nav{position:fixed;left:0;right:0;bottom:0;background:hsl(var(--h) 26% 10% / .92);backdrop-filter:blur(10px);border-top:1px solid var(--line);z-index:10}
+nav .in{max-width:540px;margin:0 auto;display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.tab{min-height:62px;border:0;background:none;color:var(--sub);font-size:12px;font-weight:700;display:grid;place-items:center;gap:2px;cursor:pointer}
+.tab svg{width:22px;height:22px}.tab.on{color:var(--acc)}
+/* ===== コンボ帳 ===== */
+.bookhead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:8px 16px 14px}
+.seg{display:inline-flex;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:3px}
+.seg button{min-height:42px;padding:0 14px;border:0;border-radius:9px;background:none;color:var(--sub);font-weight:700;cursor:pointer;font-size:15px}
+.seg button.on{background:var(--acc);color:hsl(var(--h) 60% 10%)}
+.seg.small button{min-height:36px;padding:0 10px;font-size:13px}
+.ccard{margin:0 16px 10px;padding:14px;border-radius:14px;background:var(--panel);border:1px solid var(--line)}
+.ccard .meta{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px;color:var(--sub);margin-bottom:8px}
+.badge{padding:2px 8px;border-radius:99px;border:1px solid var(--line);font-weight:700}
+.badge.m{border-color:var(--acc);color:var(--acc)}
+.ccard .acts{display:flex;gap:6px;margin-left:auto}
+.ccard .acts button{min-height:40px;min-width:44px;border-radius:10px;border:1px solid var(--line);background:none;cursor:pointer;font-size:15px}
+.ccard .acts button.star.on{background:var(--acc);color:hsl(var(--h) 60% 10%);border-color:var(--acc)}
+.ccard .memo{font-size:13px;color:var(--sub);margin-top:6px}
+.ccard .okilink{margin-top:10px;padding:10px 12px;border-radius:10px;background:var(--panel2);font-size:13px}
+.ccard .okilink b{color:var(--acc)}
+.seq{display:flex;flex-wrap:wrap;gap:4px 2px;align-items:center}
+.tk{display:inline-grid;justify-items:center;padding:4px 8px;border-radius:8px;background:var(--panel2);border:1px solid var(--line);line-height:1.15}
+.tk b{font-size:14px}.tk small{font-size:10px;color:var(--sub);font-weight:700}
+.tk.pre{background:none;border-style:dashed}
+.tk.raw{background:none;border-color:var(--acc)}
+.sp{font-weight:900;color:var(--acc);padding:0 2px}
+/* 入力シート */
+.bsheet{position:fixed;inset:0;z-index:30;background:var(--bg);display:none}
+.bsheet.on{display:block}
+.bin{max-width:540px;margin:0 auto;height:100%;display:flex;flex-direction:column}
+.bbar{display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid var(--line)}
+.bbar b{font-size:17px;flex:1}
+.bbar .x{min-height:44px;min-width:44px;border:0;background:none;font-size:26px;color:var(--sub);cursor:pointer}
+.strip-wrap{padding:10px 12px 8px;background:var(--panel);border-bottom:1px solid var(--line)}
+.strip{min-height:64px;display:flex;flex-wrap:wrap;gap:6px 2px;align-items:center;align-content:flex-start;max-height:120px;overflow:auto}
+.strip .tk{cursor:pointer}
+.strip .sp{cursor:pointer;min-width:24px;min-height:32px;display:grid;place-items:center;border-radius:6px}
+.strip .ph{color:var(--sub);font-size:14px}
+.strip .buf{padding:4px 8px;border-radius:8px;border:2px dashed var(--acc);font-weight:900}
+.striptools{display:flex;gap:6px;margin-top:8px}
+.striptools button{min-height:40px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);cursor:pointer;font-size:13px;font-weight:700}
+.striptools #bUndo{margin-left:auto;min-width:52px;font-size:18px}
+.cats{display:flex;gap:6px;overflow-x:auto;padding:10px 12px 6px;scrollbar-width:none}
+.cats button{flex:none;min-height:40px;padding:0 14px;border-radius:99px;border:1px solid var(--line);background:none;color:var(--sub);font-weight:700;cursor:pointer;font-size:14px}
+.cats button.on{background:var(--panel2);color:var(--ink);border-color:var(--acc)}
+.picker{flex:1;overflow:auto;padding:4px 12px 12px}
+.ngrid{display:grid;grid-template-columns:28px repeat(6,minmax(0,1fr));gap:5px;align-items:stretch}
+.ngrid .rl{display:grid;place-items:center;font-size:12px;color:var(--sub);font-weight:900}
+.ngrid .ch6{font-size:11px;color:var(--sub);text-align:center}
+.mv{min-height:50px;border-radius:10px;border:1px solid var(--line);background:var(--panel);cursor:pointer;display:grid;place-items:center;align-content:center;gap:1px;padding:3px 2px;line-height:1.15}
+.mv b{font-size:14px}.mv small{font-size:10px;color:var(--sub);font-weight:700}
+.mv:active{background:var(--acc);color:hsl(var(--h) 60% 10%)}
+.mv[disabled]{opacity:.28;cursor:default}
+.mv.P b{color:hsl(var(--h) 85% 75%)}
+.grp{margin-bottom:10px}
+.grp h4{margin:6px 2px 6px;font-size:13px;color:var(--sub)}
+.row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.row.r3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.pad{display:grid;grid-template-columns:repeat(3,52px);gap:6px;justify-content:center}
+.pad .mv b{font-size:20px}
+.padwrap{display:grid;gap:12px}
+.btns{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.freein{display:flex;gap:6px;margin-top:6px}
+.freein input,.fields input,.fields select,.fields textarea{flex:1;min-height:44px;border-radius:10px;border:2px solid var(--line);background:var(--bg);padding:0 10px;width:100%}
+.fields textarea{padding:8px 10px;min-height:60px}
+.hint{font-size:12px;color:var(--sub);margin:4px 2px}
+.more{border-top:1px solid var(--line);padding:0 12px;max-height:38vh;overflow:auto}
+.more summary{min-height:44px;display:flex;align-items:center;font-weight:700;font-size:14px;color:var(--sub);cursor:pointer}
+.fields{display:grid;gap:10px;padding-bottom:10px}
+.fields label{display:grid;gap:4px;font-size:13px;color:var(--sub)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{min-height:40px;min-width:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:none;cursor:pointer;font-weight:700}
+.chips button.on{background:var(--acc);color:hsl(var(--h) 60% 10%);border-color:var(--acc)}
+.bfoot{padding:10px 12px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+.bfoot .btn{width:100%}
+.tlist{display:grid;gap:8px}
+.tlist .ccard{margin:0}
+
+.or{font-size:11px;font-weight:900;color:var(--sub);padding:0 4px}
+.strip-wrap{max-height:46vh;overflow:auto}
+.tgt{border:2px solid transparent;border-radius:12px;padding:4px 6px;margin-bottom:6px;cursor:pointer}
+.tgt.on{border-color:var(--acc);background:hsl(var(--h) 60% 50% / .08)}
+.tlabel{font-size:12px;color:var(--sub);font-weight:700;display:flex;align-items:center;gap:6px;margin-bottom:2px}
+.strip.bstrip{min-height:40px}
+.cond{display:inline-block;padding:2px 8px;border-radius:6px;background:var(--acc);color:hsl(var(--h) 60% 10%);font-size:12px;font-weight:900;white-space:nowrap}
+.bx{margin-left:auto;min-height:36px;min-width:40px;border:0;background:none;color:var(--sub);font-size:20px;cursor:pointer}
+.brx{display:flex;gap:6px;margin-top:4px}
+.brx select,.brx input{flex:1;min-width:0;min-height:40px;border-radius:8px;border:1px solid var(--line);background:var(--bg);padding:0 8px;font-size:14px}
+.condrow{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}
+.condrow button{min-height:40px;padding:0 12px;border-radius:99px;border:1px solid var(--acc);background:none;cursor:pointer;font-weight:700;font-size:13px}
+.condrow input{flex:1 1 120px;min-height:40px;border-radius:10px;border:2px solid var(--line);background:var(--bg);padding:0 10px}
+.striptools{flex-wrap:wrap}
+.striptools button{min-width:44px}
+.brs{margin-top:10px;display:grid;gap:8px;border-left:2px solid var(--line);padding-left:10px}
+.br{display:flex;gap:8px;align-items:flex-start}
+.br .lk{font-size:12px;color:var(--sub);margin-top:4px}
+.ttl{color:var(--ink);font-size:14px;width:100%}
+.badge.src{color:var(--sub);border-style:dashed}
+.filters{display:flex;gap:8px;align-items:center;margin:0 16px 12px}
+#filters{display:flex;gap:8px;flex:1}
+#filters select{flex:1;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--panel);padding:0 8px;font-size:14px}
+#bookCount{font-size:13px;color:var(--sub);white-space:nowrap}
+.mind li{display:flex;align-items:center;gap:8px}
+.mind li span{flex:1}
+.mx{min-height:40px;min-width:40px;border:0;background:none;color:var(--sub);font-size:18px;cursor:pointer}
+#mindForm{margin-top:10px}
+.bfoot{display:flex;gap:8px}.bfoot #bSave{flex:1}.bfoot #bDel{width:auto;flex:none}[hidden]{display:none!important}
+
+.nextbox{margin:8px 0 4px;padding:8px;border-radius:12px;background:var(--bg);border:1px solid var(--line)}
+.nextbox:empty{display:none}
+.nchips{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}
+.nchip{display:inline-flex;align-items:center;gap:2px;min-height:36px;padding:0 4px 0 10px;border-radius:99px;font-size:13px;font-weight:700;border:1px solid var(--line);background:none}
+.nchip.on{background:var(--acc);color:hsl(var(--h) 60% 10%);border-color:var(--acc)}
+.nchip.on button{min-height:36px;min-width:36px;border:0;background:none;font-size:16px;cursor:pointer;color:inherit}
+.nchip.au{border-color:var(--acc);border-style:dashed;padding-right:10px}
+.nchip.sug{cursor:pointer;padding-right:10px;color:var(--acc)}
+#nextSel{width:100%;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--panel);padding:0 8px;font-size:14px}
+.ck{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--sub);min-height:44px}
+.ck input{width:20px;height:20px}
+.auto{margin-left:6px;padding:1px 6px;border-radius:6px;border:1px dashed var(--acc);color:var(--acc);font-size:11px;font-weight:900}
+
+.asheet{position:fixed;inset:0;z-index:40;background:var(--bg);display:none}
+.asheet.on{display:block}
+.atools{padding:10px 12px;border-bottom:1px solid var(--line);display:grid;gap:8px}
+.atools input{min-height:44px;border-radius:10px;border:2px solid var(--line);background:var(--panel);padding:0 12px}
+.alist{flex:1;overflow:auto;padding:8px 12px 24px}
+.arow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+.arow span{display:grid;line-height:1.2}.arow b{font-size:14px}.arow small{font-size:11px;color:var(--sub)}
+.arow input{min-height:44px;border-radius:10px;border:2px solid var(--line);background:var(--panel);padding:0 10px;width:100%}
+.arow input:not(:placeholder-shown){border-color:var(--acc)}
+.setrow{width:100%;display:grid;grid-template-columns:1fr auto;gap:2px 8px;text-align:left;cursor:pointer;color:var(--ink)}
+.setrow b{font-size:16px}.setrow span{grid-column:1;font-size:13px;color:var(--sub)}.setrow i{grid-row:1/3;grid-column:2;align-self:center;font-style:normal;font-size:24px;color:var(--acc)}
+
+/* ===== 重なり直し（v7） ===== */
+.bin{height:100%;height:100dvh}
+.bbar,.bfoot{flex:none}
+.bscroll{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+.sticky{position:sticky;top:0;z-index:3;background:var(--bg);box-shadow:0 6px 12px -8px hsl(0 0% 0% / .6)}
+.strip-wrap{max-height:none;overflow:visible}
+.tgts{max-height:28vh;overflow-y:auto;position:relative}
+.cats{flex:none;min-height:56px;align-items:center}
+.cats button{flex:none}
+.picker{flex:none;overflow:visible;padding-bottom:16px}
+.nextbox{margin:0 12px 8px}
+.hint.lg{margin:0 14px 10px;font-size:12px}
+.more{max-height:none;overflow:visible}
+/* 技のかたまり：名前と入力の行がぶつからないように */
+.tk{line-height:1.3;gap:1px;padding:5px 8px}
+.tk b{line-height:1.3}.tk small{line-height:1.25}
+.mv{line-height:1.3;gap:2px;padding:4px 3px;min-height:54px}
+.mv b,.mv small{line-height:1.25;overflow-wrap:anywhere}
+.ngrid .mv small{font-size:9.5px}
+.pad .mv{min-height:54px}
+/* 分岐の条件ラベル */
+.cond{white-space:normal;flex:none;max-width:42%;line-height:1.3;padding:3px 8px}
+.br{gap:10px}.br>div{flex:1;min-width:0}
+.tlabel{flex-wrap:wrap}
+.tlabel .cond{max-width:none}
+/* ホーム */
+.hero .name small{margin-bottom:6px}
+.hero .name b{line-height:1.2}
+.mrnow{line-height:1}
+.diff{margin-top:10px}
+.goalbox b{line-height:1.25;margin:2px 0 4px}
+.goalbox span{display:block}
+.gauge-chip{flex-wrap:wrap;row-gap:6px}
+.gauge-chip .pips{gap:7px;padding:0 4px;flex:none}
+.gauge-chip .pips span{width:14px;height:14px}
+.ccard .meta{row-gap:6px}
+.badge{line-height:1.4}
+.nchip{line-height:1.3;padding-top:4px;padding-bottom:4px;text-align:left}
+/* ===== フレーム表（v8） ===== */
+.fhead{display:flex;gap:8px;align-items:center;margin:8px 16px 10px;flex-wrap:wrap}
+.fhead select{flex:1 1 160px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--panel);padding:0 8px;font-size:15px;font-weight:700}
+.fbar{position:sticky;top:0;z-index:5;background:var(--bg);padding:6px 0 0;box-shadow:0 6px 12px -8px hsl(0 0% 0% / .6)}
+.fcats{display:flex;gap:6px;overflow-x:auto;padding:0 16px 8px;scrollbar-width:none}
+.fcats button{flex:none;min-height:40px;padding:0 14px;border-radius:99px;border:1px solid var(--line);background:none;color:var(--sub);font-weight:700;cursor:pointer;font-size:14px}
+.fcats button.on{background:var(--panel2);color:var(--ink);border-color:var(--acc)}
+.ftools{display:flex;gap:8px;padding:0 16px 8px}
+.ftools input{flex:1;min-height:44px;border-radius:10px;border:2px solid var(--line);background:var(--panel);padding:0 12px}
+.ftools select{flex:none;width:9.5em;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--panel);padding:0 6px;font-size:14px}
+.frow{display:grid;grid-template-columns:minmax(0,1fr) 42px 50px 42px;gap:6px;align-items:center;padding:9px 16px;border-bottom:1px solid var(--line)}
+.frow.hd{padding-top:4px;padding-bottom:6px;font-size:11px;color:var(--sub);font-weight:700;border-bottom:0}
+.frow.hd span{text-align:center}
+.frow .fn{display:grid;line-height:1.3}
+.frow .fn b{font-size:14px;overflow-wrap:anywhere}.frow .fn small{font-size:11px;color:var(--sub);font-weight:700;overflow-wrap:anywhere}
+.frow .fv{text-align:center;font-weight:900;font-size:15px;line-height:1.3;overflow-wrap:anywhere}
+.fv.plus{color:hsl(150 70% 60%)}.fv.neg{color:hsl(0 85% 68%)}
+.fbtn{all:unset;display:contents;cursor:pointer}
+.fgh{margin:14px 16px 2px;font-size:13px;color:var(--acc);font-weight:900}
+.fdet{grid-column:1/-1;display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:13px;padding:8px 10px;margin-top:6px;border-radius:10px;background:var(--panel)}
+.fdet dt{color:var(--sub)}.fdet dd{margin:0;overflow-wrap:anywhere}
+.flegend{margin:0 16px 4px;font-size:12px;color:var(--sub);line-height:1.5}
+.fempty{margin:16px}
+.setsec{display:grid;gap:10px}
+.setsec .card p{margin:4px 0 10px;font-size:13px;color:var(--sub)}
+.setsec .card .chips{gap:8px}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="top"><span class="brand">練習ノート・スト6</span><button class="pick" id="openSel"><i></i><span id="pickName">イングリッド</span> ▾</button></div>
+<main id="v-home">
+
+  <section class="hero" id="hero" aria-label="選んだキャラ">
+    <svg class="lines" viewBox="0 0 400 400" preserveAspectRatio="none" aria-hidden="true" id="lines"></svg>
+    <img id="art" alt="" hidden>
+    <div class="shade"></div>
+    <div class="name"><small id="kana">CHARACTER</small><b class="disp" id="bigName"></b></div>
+    <button class="imgbtn" id="imgBtn">絵を選ぶ</button>
+    <input type="file" id="file" accept="image/*" hidden>
+  </section>
+
+  <div class="gauge-chip" id="gchip"></div>
+  <form class="form sec" id="gform" style="margin-top:8px"><label>キャラ固有のゲージの名前<input id="gName" placeholder="例：サンシンボルストック"></label><label>最大の数<input id="gMax" type="number" inputmode="numeric" min="0" max="10"></label><button class="btn">保存</button></form>
+
+  <section class="sec">
+    <h2 class="disp">MR <small id="mrCount"></small></h2>
+    <div class="card">
+      <div class="mrhead">
+        <div><div class="mrnow disp" id="mrNow">—</div><div class="diff" id="mrDiff"></div></div>
+        <div class="goalbox">目標<b id="mrGoal">—</b><span id="mrLeft"></span></div>
+      </div>
+      <div class="fig" id="fig"><svg id="chart" role="img" aria-label="MRの折れ線グラフ"></svg></div>
+      <form class="rec" id="recForm"><input id="mrIn" type="number" inputmode="numeric" min="0" placeholder="今日のMR"><button class="btn">記録</button></form>
+      <div class="mini"><button type="button" id="goalBtn">目標を変える</button><button type="button" id="undoBtn">最後の記録を消す</button><span id="sampleNote"></span></div>
+      <form class="form" id="goalForm"><label>目標のMR<input id="goalIn" type="number" inputmode="numeric" min="0"></label><button class="btn">保存</button></form>
+    </div>
+  </section>
+
+  <section class="sec">
+    <h2 class="disp">今日の練習 <small>コンボ帳で⭐をつけたもの</small></h2>
+    <div id="todayList"></div>
+  </section>
+
+  <section class="sec">
+    <h2 class="disp">意識すること</h2>
+    <ul class="mind" id="mind"></ul>
+    <form class="rec" id="mindForm"><input id="mindIn" placeholder="意識することを書く"><button class="btn">追加</button></form>
+  </section>
+
+  <p class="note">試作です。グラフの数字はサンプル（「記録」すると消えて自分の記録になります）。キャラの絵は、自分のスマホの画像から選びます。絵を選ぶと、絵の色に合わせて画面の色が変わります。</p>
+</main>
+<main id="v-set" hidden>
+  <section class="sec setsec" style="margin-top:8px">
+    <h2 class="disp">設定</h2>
+    <button class="card setrow" id="openAlias" type="button"><b>技の呼び名</b><span>入力画面とコンボ帳に出す技の名前を、俗称に変えられます</span><i>›</i></button>
+    <div class="card"><b>技データ（全キャラ）</b>
+      <p id="fdStatus">確認中…</p>
+      <div class="chips"><button type="button" id="fdLoad">ファイルから読み込む</button><button type="button" id="fdClear" hidden>読み込んだデータを消す</button></div>
+      <input type="file" id="fdFile" accept=".json,application/json" hidden>
+      <p style="margin-top:10px">公式サイトのフレーム表から作った「sf6-frames.json」を読み込むと、全キャラの技が入力画面とフレーム表に出ます。データはこのスマホの中だけに入ります。</p>
+    </div>
+    <div class="card"><b>バックアップ</b>
+      <p>コンボ帳・MR・意識すること・呼び名など、このアプリの記録をまとめて1つのファイルにします。機種変更や、もしものときの控えに。</p>
+      <div class="chips"><button type="button" id="bkOut">書き出す</button><button type="button" id="bkIn">読み込んで戻す</button></div>
+      <input type="file" id="bkFile" accept=".json,application/json" hidden>
+    </div>
+  </section>
+</main>
+<main id="v-frame" hidden>
+  <div class="fhead"><select id="fChar" aria-label="見るキャラ"></select><div class="seg small" id="fMode"><button data-m="C">クラシック</button><button data-m="M">モダン</button></div></div>
+  <div class="fbar">
+    <div class="fcats" id="fCats"></div>
+    <div class="ftools"><input id="fSearch" type="search" placeholder="技をさがす"><select id="fSort" aria-label="並べ方"><option value="o">公式の順</option><option value="s">発生が早い順</option><option value="b">ガードで有利な順</option></select></div>
+    <div class="frow hd"><span style="text-align:left">技（タップでくわしく）</span><span>発生</span><span>ガード</span><span>ヒット</span></div>
+  </div>
+  <div id="fList"></div>
+  <p class="flegend" id="fLegend"></p>
+</main>
+<main id="v-book" hidden>
+  <div class="bookhead">
+    <div class="seg" id="bookKind" role="tablist"><button class="on" data-k="combo">コンボ</button><button data-k="oki">起き攻め</button></div>
+    <button class="btn" id="addBtn">＋ 追加</button>
+  </div>
+  <div class="filters"><div id="filters"></div><span id="bookCount"></span></div>
+  <div id="bookList"></div>
+  <div style="margin:16px"><button class="btn ghost" id="vidDel" style="width:100%">動画から入れた分をまとめて消す</button></div>
+  <p class="note">「動画①②」の印は、くら（kurapop）さんの動画2本から入れたものです。動画の「→」は、キャンセルかつなぎかを区別していないので、そのまま「→」にしています。技は公式サイトのフレーム表（クラシック／モダン）から取りこんだ一覧です。イングリッド以外のキャラは、設定の「技データ」が入っていると選べます。</p>
+</main>
+</div>
+
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="キャラを選ぶ"><div class="in">
+  <h3 class="disp">CHARACTER SELECT <button id="closeSel" aria-label="閉じる">×</button></h3>
+  <div class="grid" id="grid"></div>
+</div></div>
+
+<div class="bsheet" id="bsheet" role="dialog" aria-modal="true" aria-label="コンボを入れる"><div class="bin">
+  <div class="bbar">
+    <button class="x" id="bClose" aria-label="閉じる">×</button>
+    <b class="disp" id="bTitle">コンボを追加</b>
+    <div class="seg small" id="modeSeg"><button data-m="C">クラシック</button><button data-m="M">モダン</button></div>
+  </div>
+  <div class="bscroll" id="bscroll">
+   <div class="sticky">
+    <div class="strip-wrap" id="swrap">
+     <div class="tgts" id="tgts">
+      <div class="tgt on" id="mainT"><div class="tlabel">本線</div><div class="strip" id="strip" aria-live="polite"></div></div>
+      <div id="brs"></div>
+     </div>
+     <div class="condrow" id="condRow" hidden></div>
+     <div class="striptools">
+      <button data-sep="＞">＞</button><button data-sep="→">→</button><button data-or="">or</button><button data-pre="ディレイ">ディレイ</button><button id="bBr">＋ 分岐</button>
+      <button id="bUndo" aria-label="1つ戻す">⌫</button>
+     </div>
+    </div>
+    <div class="cats" id="cats" role="tablist"></div>
+   </div>
+   <div class="picker" id="picker"></div>
+   <div class="nextbox" id="nextBox"></div>
+   <p class="hint lg">「＞」キャンセル　「→」つなぎ　「or」どちらか。「＋ 分岐」で「ヒットしたら」「カウンターなら」のように、条件ごとに続きを書けます。</p>
+   <details class="more" id="more">
+    <summary>くわしく（ストック・場所・メモ）</summary>
+    <div class="fields" id="fields"></div>
+   </details>
+  </div>
+  <div class="bfoot"><button class="btn ghost" id="bDel" hidden>消す</button><button class="btn" id="bSave">保存</button></div>
+</div></div>
+
+<div class="asheet" id="asheet" role="dialog" aria-modal="true" aria-label="技の呼び名"><div class="bin">
+  <div class="bbar"><button class="x" id="aClose" aria-label="閉じる">×</button><b class="disp">技の呼び名</b><span id="aChar" class="hint"></span></div>
+  <div class="atools">
+    <input id="aSearch" type="search" placeholder="技をさがす（例：サンフレア）">
+    <div class="chips"><button type="button" id="aVideo">動画の呼び方を入れる</button><button type="button" id="aReset">すべて元に戻す</button></div>
+    <p class="hint">右の欄に呼び名を書くと、入力画面とコンボ帳がその名前になります。空にすると公式の名前に戻ります。保存されている中身は公式の名前のままなので、あとで変えてもコンボは壊れません。</p>
+  </div>
+  <div class="alist" id="alist"></div>
+</div></div>
+<nav aria-label="画面の切り替え"><div class="in">
+  <button class="tab on" data-v="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l9-7 9 7v9H3z"/></svg>ホーム</button>
+  <button class="tab" data-v="book"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 4h11a3 3 0 013 3v13H8a3 3 0 01-3-3z"/><path d="M5 17a3 3 0 013-3h11"/></svg>コンボ帳</button>
+  <button class="tab" data-v="frame"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="9" width="4" height="6"/><rect x="8" y="9" width="7" height="6"/><rect x="16" y="9" width="5" height="6"/></svg>フレーム</button>
+  <button class="tab" data-v="set"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg>設定</button>
+</div></nav>
+
+<script>
+{
+const CH=[["ryu","リュウ"],["luke","ルーク"],["jamie","ジェイミー"],["chunli","春麗"],["guile","ガイル"],["kimberly","キンバリー"],["juri","ジュリ"],["ken","ケン"],["blanka","ブランカ"],["dhalsim","ダルシム"],["ehonda","エドモンド本田"],["deejay","ディージェイ"],["manon","マノン"],["marisa","マリーザ"],["jp","JP"],["zangief","ザンギエフ"],["lily","リリー"],["cammy","キャミィ"],["rashid","ラシード"],["aki","A.K.I."],["ed","ED"],["gouki_akuma","豪鬼"],["vega_mbison","ベガ"],["terry","テリー"],["mai","舞"],["elena","エレナ"],["sagat","サガット"],["cviper","C.ヴァイパー"],["alex","アレックス"],["ingrid","イングリッド"],["yasmine","ヤスミン"],["arjun","アルジュン"]];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const defHue=i=>Math.round((i*137.508)%360);
+const today=()=>{const d=new Date();return `${d.getMonth()+1}/${d.getDate()}`};
+const KEY="kakuge-v3";
+let S;try{S=JSON.parse(localStorage.getItem(KEY)||"null")}catch(e){}
+if(!S){S={cur:"ingrid",c:{ingrid:{hue:45,gauge:{name:"サンシンボルストック",max:4,now:2},goal:1600,sample:true,
+ mr:[["11/5",1250],["11/9",1310],["11/12",1290],["11/16",1380],["11/20",1365],["11/24",1440],["11/28",1415],["12/1",1480],["12/3",1520]],
+ mind:["弾は、当たらないぎりぎりの距離で置く","遠い距離は強K、近い距離は屈強P","コンボは、その後の起き攻めもセットで覚える"]}}}}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const C=()=>{const id=S.cur;if(!S.c[id]){const i=CH.findIndex(x=>x[0]===id);S.c[id]={hue:defHue(i),gauge:null,goal:null,mr:[],mind:[]}}return S.c[id]};
+const nameOf=id=>(CH.find(x=>x[0]===id)||[,""])[1];
+
+// 集中線
+$("lines").innerHTML=Array.from({length:28},(_,i)=>{const a=i/28*Math.PI*2;return `<line x1="300" y1="60" x2="${300+Math.cos(a)*600}" y2="${60+Math.sin(a)*600}" stroke="white" stroke-width="${i%3?1:3}"/>`}).join("");
+
+const drawHero=()=>{const c=C(),n=nameOf(S.cur);
+ document.documentElement.style.setProperty("--h",c.hue);
+ $("pickName").textContent=n;$("bigName").textContent=n;$("kana").textContent=S.cur.toUpperCase().replace("_"," / ");
+ const a=$("art");if(c.img){a.src=c.img;a.hidden=false;$("imgBtn").textContent="絵を変える"}else{a.hidden=true;a.removeAttribute("src");$("imgBtn").textContent="絵を選ぶ"}
+ const g=c.gauge;
+ $("gchip").innerHTML=g?`<span><b>${esc(g.name)}</b></span><span class="pips">${Array.from({length:g.max},(_,i)=>`<span class="${i<g.now?"on":""}" data-p="${i+1}"></span>`).join("")}</span><button id="gEdit" type="button">変更</button>`
+  :`<span style="color:var(--sub)">キャラ固有のゲージ：未設定</span><button id="gEdit" type="button" style="margin-left:auto">設定</button>`;
+};
+const drawMR=()=>{const c=C(),m=c.mr,last=m.length?m[m.length-1][1]:null;
+ $("mrNow").textContent=last??"—";
+ $("mrCount").textContent=m.length?`${m.length}回の記録`:"";
+ if(m.length>1){const d=last-m[m.length-2][1];$("mrDiff").textContent=(d>=0?"▲ +":"▼ ")+d+" 前回から";$("mrDiff").className="diff "+(d>=0?"up":"down")}else{$("mrDiff").textContent="";}
+ $("mrGoal").textContent=c.goal??"—";
+ $("mrLeft").textContent=c.goal&&last!=null?(c.goal>last?`あと ${c.goal-last}`:"達成！"):"";
+ $("sampleNote").textContent=c.sample?"いまの数字はサンプル":"";
+ drawChart();
+};
+const svg=$("chart");
+const drawChart=()=>{const c=C(),m=c.mr,W=svg.clientWidth,H=svg.clientHeight;if(!W)return;
+ if(m.length<2){svg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="currentColor" style="fill:var(--sub);font-size:14px">2回記録すると線が出ます</text>`;return}
+ const vals=m.map(x=>x[1]).concat(c.goal?[c.goal]:[]);let lo=Math.min(...vals),hi=Math.max(...vals);const pad=Math.max(20,(hi-lo)*.12);lo-=pad;hi+=pad;
+ const L=8,R=W-46,T=12,B=H-26;const x=i=>L+(R-L)*i/(m.length-1),y=v=>B-(B-T)*(v-lo)/(hi-lo);
+ const pts=m.map((p,i)=>`${x(i).toFixed(1)},${y(p[1]).toFixed(1)}`);
+ let s=`<defs><linearGradient id="ar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="hsl(${c.hue} 92% 60%)" stop-opacity=".45"/><stop offset="1" stop-color="hsl(${c.hue} 92% 60%)" stop-opacity="0"/></linearGradient></defs>`;
+ if(c.goal){const gy=y(c.goal);s+=`<line x1="${L}" x2="${R}" y1="${gy}" y2="${gy}" stroke="hsl(${c.hue} 92% 60%)" stroke-dasharray="5 5" stroke-width="1.5" opacity=".8"/><text x="${R+6}" y="${gy+4}" style="fill:var(--acc);font-size:12px;font-weight:700">目標</text>`}
+ s+=`<path d="M${pts[0]} L${pts.join(" L")} L${x(m.length-1)},${B} L${x(0)},${B}Z" fill="url(#ar)"/>`;
+ s+=`<polyline points="${pts.join(" ")}" fill="none" stroke="hsl(${c.hue} 92% 62%)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>`;
+ s+=m.map((p,i)=>`<circle cx="${x(i)}" cy="${y(p[1])}" r="${i===m.length-1?6:3.5}" fill="${i===m.length-1?`hsl(${c.hue} 92% 62%)`:`hsl(${c.hue} 28% 8%)`}" stroke="hsl(${c.hue} 92% 62%)" stroke-width="2"/>`).join("");
+ const lx=x(m.length-1),ly=y(m[m.length-1][1]);s+=`<text x="${lx+8}" y="${ly-8}" style="fill:var(--ink);font-size:13px;font-weight:900">${esc(m[m.length-1][1])}</text>`;
+ const step=W<360?Math.ceil(m.length/3):Math.ceil(m.length/5);
+ s+=m.map((p,i)=>(i%step===0||i===m.length-1)?`<text x="${x(i)}" y="${H-6}" text-anchor="middle" style="fill:var(--sub);font-size:12px">${esc(p[0])}</text>`:"").join("");
+ svg.innerHTML=s;
+};
+const ro=new ResizeObserver(drawChart);ro.observe(svg);
+const drawMind=()=>{const m=C().mind;$("mind").innerHTML=m.length?m.map((t,k)=>`<li><span>${esc(t)}</span><button class="mx" data-mx="${k}" aria-label="消す">×</button></li>`).join(""):`<li style="border-left-color:var(--line);color:var(--sub)">まだありません</li>`};
+const drawAll=()=>{drawHero();drawMR();drawMind();drawToday();if(!$("v-book").hidden)drawBook()};
+
+// キャラ選択
+const drawGrid=()=>{$("grid").innerHTML=CH.map(([id,n],i)=>{const c=S.c[id];const h=c?c.hue:defHue(i);return `<button class="ch${id===S.cur?" on":""}" style="--ch:${h}" data-id="${id}">${c&&c.img?`<img src="${c.img}" alt="">`:""}<span>${esc(n)}</span></button>`}).join("")};
+$("openSel").addEventListener("click",()=>{drawGrid();$("sheet").classList.add("on")});
+$("closeSel").addEventListener("click",()=>$("sheet").classList.remove("on"));
+$("sheet").addEventListener("click",e=>{if(e.target.id==="sheet")$("sheet").classList.remove("on")});
+$("grid").addEventListener("click",e=>{const b=e.target.closest(".ch");if(!b)return;S.cur=b.dataset.id;fChar=null;fOpen=-1;save();$("sheet").classList.remove("on");drawAll();if(!$("v-frame").hidden)drawFrame();scrollTo(0,0)});
+addEventListener("keydown",e=>{if(e.key==="Escape")$("sheet").classList.remove("on")});
+
+// 絵 → 色
+$("imgBtn").addEventListener("click",()=>$("file").click());
+$("file").addEventListener("change",()=>{const f=$("file").files[0];if(!f)return;const im=new Image();const u=URL.createObjectURL(f);
+ im.onload=()=>{const k=Math.min(1,720/Math.max(im.width,im.height));const cv=document.createElement("canvas");cv.width=Math.round(im.width*k);cv.height=Math.round(im.height*k);const x=cv.getContext("2d");x.drawImage(im,0,0,cv.width,cv.height);
+  const d=x.getImageData(0,0,cv.width,cv.height).data;let sx=0,sy=0;for(let i=0;i<d.length;i+=16){const r=d[i]/255,g=d[i+1]/255,b=d[i+2]/255,mx=Math.max(r,g,b),mn=Math.min(r,g,b),dl=mx-mn;if(dl<.15||mx<.25)continue;let h=mx===r?((g-b)/dl)%6:mx===g?(b-r)/dl+2:(r-g)/dl+4;h*=60;const w=dl*mx;sx+=Math.cos(h*Math.PI/180)*w;sy+=Math.sin(h*Math.PI/180)*w}
+  const c=C();c.img=cv.toDataURL("image/jpeg",.82);if(sx||sy)c.hue=Math.round((Math.atan2(sy,sx)*180/Math.PI+360)%360);save();drawAll();URL.revokeObjectURL(u);$("file").value=""};
+ im.src=u});
+
+// ゲージ
+$("gchip").addEventListener("click",e=>{const c=C();if(e.target.id==="gEdit"){$("gName").value=c.gauge?c.gauge.name:"";$("gMax").value=c.gauge?c.gauge.max:"";$("gform").classList.toggle("on");return}
+ const p=e.target.dataset.p;if(p&&c.gauge){c.gauge.now=c.gauge.now==+p?+p-1:+p;save();drawHero()}});
+$("gform").addEventListener("submit",e=>{e.preventDefault();const c=C(),n=$("gName").value.trim(),mx=Math.min(10,parseInt($("gMax").value,10)||0);c.gauge=n&&mx?{name:n,max:mx,now:0}:null;save();$("gform").classList.remove("on");drawHero()});
+
+// MR
+$("recForm").addEventListener("submit",e=>{e.preventDefault();const v=parseInt($("mrIn").value,10);if(isNaN(v))return;const c=C();if(c.sample){c.mr=[];c.sample=false}c.mr.push([today(),v]);$("mrIn").value="";save();drawMR()});
+$("undoBtn").addEventListener("click",()=>{const c=C();c.mr.pop();save();drawMR()});
+$("goalBtn").addEventListener("click",()=>{$("goalIn").value=C().goal??"";$("goalForm").classList.toggle("on")});
+$("goalForm").addEventListener("submit",e=>{e.preventDefault();const v=parseInt($("goalIn").value,10);C().goal=isNaN(v)?null:v;save();$("goalForm").classList.remove("on");drawMR()});
+
+// ===== 技のデータ（公式フレーム表 クラシック／モダン より。イングリッドだけ） =====
+const NORM_ROWS=[["立","立ち"],["屈","しゃがみ"],["J","ジャンプ"]];
+const BTN6=["弱P","中P","強P","弱K","中K","強K"];
+const ING_NORM_M={"立弱P":"A+弱","立弱K":"弱","立中P":"A+強","立中K":"中","立強P":null,"立強K":"強",
+ "屈弱P":"2+弱(2回目)","屈弱K":"2+弱","屈中P":"A+中","屈中K":"2+中","屈強P":"2+強","屈強K":null,
+ "J弱P":"弱","J弱K":"A+弱","J中P":"中","J中K":"A+中","J強P":"A+強","J強K":"強"};
+const ING_SP=[
+ {g:"特殊技",v:[["サンブライト","6中P","6+中"],["ヘイローステップ","6強P","6+強"],["オービットキック","2強K","3+強"],["エアリートス","中P>中K","A強>A強"],["グロータッチ","4中K","4+中"],["グロータッチ2段","4中K>強P","4中>中"],["ルミナスアッパー","4強P","4+強"],["ルミナスアッパー2段","4強P>強P","4強>強"],["サテライトリープ","J強K>強K","J強>強"]]},
+ {g:"サンシュート（弾）",v:[["弱サンシュート","236弱P","SP"],["中サンシュート","236中P","SP長押し"],["強サンシュート","236強P","4+SP"],["OD弱サンシュート","236弱中P","A+SP"],["OD中サンシュート","236弱強P","A+SP長押し"],["OD強サンシュート","236中強P","4+A+SP"]],s:["弱","中","強","OD弱","OD中","OD強"]},
+ {g:"サンフレア（ビーム）",v:[["弱サンフレア","214弱P","1+SP"],["中サンフレア","214中P","2+SP"],["強サンフレア","214強P","3+SP"],["ODサンフレア","214PP","2+A+SP"]],s:["弱","中","強","OD"]},
+ {g:"ソーラーフレア（空中で出すビーム）",v:[["弱ソーラーフレア","J214弱P","J1+SP"],["中ソーラーフレア","J214中P","J2+SP"],["強ソーラーフレア","J214強P","J3+SP"],["ODソーラーフレア","J214PP","J2+A+SP"]],s:["弱","中","強","OD"]},
+ {g:"サンライズ（ライズ）",v:[["弱サンライズ","236弱K","6+SP"],["中サンライズ","236中K","236+中"],["強サンライズ","236強K","236+強"],["ODサンライズ","236KK","6+A+SP"]],s:["弱","中","強","OD"]},
+ {g:"サンヴェール",v:[["サンヴェール","22K","22+ボタン"],["ODサンヴェール","22KK","22+ボタン2つ"]],s:["通常","OD"]},
+ {g:"サンバニッシュ",v:[["サンバニッシュ前","6KKK","6+ボタン3つ"],["サンバニッシュ上","2KKK","2+ボタン3つ"],["サンバニッシュ後","4KKK","4+ボタン3つ"]],s:["前","上","後"]},
+ {g:"動画の呼び方",v:[["前ワープ","",""],["下ワープ","",""],["チャージ","",""]]}
+];
+const ING_SA=[["SA1","236236K","6+SP強"],["SA2","214214P","4+SP強"],["SA3","236236P","2+SP強"],["CA","236236P","2+SP強"]];
+const COMMON=[
+ {g:"ドライブ",v:[["DR","キャンセル66","キャンセルDP",1],["生ラッシュ","中P中K→66","DP→66",1],["DI","強P強K","DI"],["パリィ","中P中K","DP"],["DRev","ガード中6強P強K","ガード中6+DI"]]},
+ {g:"移動・起き攻め",v:[["前ステ","66","66",1],["後ステ","44","44",1],["前J","9","9",1],["垂直J","8","8",1],["後J","7","7",1],["前歩き","6","6",1],["シミー","後ろ歩き","後ろ歩き",1],["様子見","","",0],["投げ","弱P弱K","弱中"],["後ろ投げ","4弱P弱K","4弱中"],["重ね","","",1],["詐欺飛び","","",1]]}
+];
+const hasData=id=>id==="ingrid";
+// ===== 公式フレーム表のデータ（全キャラ）。data/sf6-frames.json か、設定で読み込んだもの =====
+let FD=null,FDfrom="";const FKEY="kakuge-frames";
+const FROWS={},KIT={};
+const resetFD=()=>{for(const k in FROWS)delete FROWS[k];for(const k in KIT)delete KIT[k]};
+const rowsOf=id=>{if(!FD||!FD.c||!FD.c[id])return null;if(!FROWS[id])FROWS[id]=FD.c[id].map(r=>({g:FD.G[r[0]],n:r[1],i:r[2],m:(r[3]||"").replace(/＊＊/g,"攻撃2つ").replace(/＊/g,"攻撃"),s:r[4],a:r[5],r:r[6],h:r[7],b:r[8],c:r[9],d:r[10],at:r[11],cd:r[12],no:r[13]}));return FROWS[id]};
+const normName=n=>{n=n.replace(/\s+/g," ").trim();const b=(n.match(/^(\[[^\]]*\]|【[^】]*】)\s*/)||[""])[0];return b.trim()+n.slice(b.length).replace(/^OD\s*/,"OD").replace(/^(OD)?(弱|中|強)\s+/,"$1$2")};
+const NK={"立ち":"立","しゃがみ":"屈","ジャンプ":"J"};
+// 入力画面で使う形にまとめる（通常技のモダン入力・特殊技／必殺技のまとまり・SA）
+const kit=id=>{if(hasData(id))return null;if(KIT[id])return KIT[id];const rs=rowsOf(id);if(!rs)return null;
+ const nm={},sp=[],sa=[],th=[],gi={},seen=new Set();
+ rs.forEach(r=>{
+  if(r.g==="通常技"){const m=r.n.replace(/\s/g,"").match(/^(立ち|しゃがみ|ジャンプ)(弱|中|強)(P|K)/);if(m){const k=NK[m[1]]+m[2]+m[3];if(!(k in nm))nm[k]=r.m||null}return}
+  const n=normName(r.n);if(seen.has(n))return;seen.add(n);
+  const v=[n,r.i,r.m,r.mo?1:0];
+  if(r.g==="特殊技"||r.g==="必殺技"){const mm=n.match(/^(?:\[([^\]]*)\]|【([^】]*)】)?(OD)?(弱|中|強)?(.+)$/);const base=r.g==="特殊技"?"特殊技":mm[5];const lab=[mm[1]||mm[2]||"",(mm[3]||"")+(mm[4]||"")].filter(Boolean).join(" ")||"通常";
+   if(!(base in gi)){gi[base]=sp.length;sp.push({g:base,v:[],s:[]})}const G=sp[gi[base]];G.v.push(v);G.s.push(lab);return}
+  if(r.g==="スーパーアーツ"){sa.push(v);return}
+  if(r.g==="通常投げ")th.push(v);
+ });
+ sp.forEach(G=>{if(G.g==="特殊技"||G.v.length===1)G.s=null});
+ if(th.length)sp.push({g:"投げ",v:th,s:null});
+ return KIT[id]={nm,sp,sa}};
+const pool=id=>{const k=kit(id);return [...(hasData(id)?ING_SP.flatMap(g=>g.v):[]),...(hasData(id)?ING_SA:[]),...(k?k.sp.flatMap(g=>g.v):[]),...(k?k.sa:[]),...COMMON.flatMap(g=>g.v),...(hasData(id)||k?[]:[["SA1"],["SA2"],["SA3"],["CA"]])]};
+const isNorm=n=>/^(立|屈|J)(弱|中|強)(P|K)$/.test(n);
+const normM=id=>hasData(id)?ING_NORM_M:(kit(id)?kit(id).nm:null);
+const inputOf=(id,n,mode)=>{
+ if(isNorm(n)){if(mode==="C")return "";const NM=normM(id);return NM&&NM[n]||""}
+ const f=pool(id).find(x=>x[0]===n);if(!f||f.length<3)return "";return mode==="C"?f[1]:f[2];
+};
+const known=n=>isNorm(n)||n==="ディレイ"||pool("ingrid").some(x=>x[0]===n);
+const isPre=n=>COMMON.some(g=>g.v.some(x=>x[0]===n&&x[3]===1))||n==="ディレイ";
+const isJoin=t=>t&&(t.t==="sep"||t.t==="or");
+const needSep=last=>last&&!isJoin(last)&&!(last.t==="move"&&isPre(last.n));
+
+// ===== 動画の内容（くら／kurapop さんの動画2本。①ストック別ビームコンボ解説 ②使い方解説） =====
+// 書き方：「→」で区切る／空白＝続けて（DR・前ステなど）／「|」＝どちらか
+const P=s=>{const toks=[];s.split("→").forEach((seg,i)=>{if(i)toks.push({t:"sep",n:"→"});seg.trim().split(/\s+/).forEach(w=>{w.split("|").forEach((a,k)=>{if(k)toks.push({t:"or"});toks.push({t:known(a)?"move":"raw",n:a})})})});return toks};
+// [ストック, 場所, 難しさ, コンボ, 出典, メモ, 名前]
+const V_COMBO=[
+ [1,"c","★★☆","強サンフレア→生ラッシュ ヘイローステップ→中サンフレア","①2:59"],
+ [1,"c","★☆☆","強サンフレア→生ラッシュ 屈中K→中サンライズ","①3:13"],
+ [1,"c","★☆☆","強サンフレア→生ラッシュ 屈強P→中サンライズ","①3:16"],
+ [1,"ne","★☆☆","強サンフレア→中サンライズ|屈強K|前ステ 弱サンライズ","①3:33","最後はどれか1つ"],
+ [1,"ne","★★☆","強サンフレア→生ラッシュ グロータッチ2段→DR 立弱P→DR グロータッチ2段→中サンライズ|SA1","①3:38"],
+ [1,"ne","★☆☆","強サンフレア→生ラッシュ グロータッチ2段→DR 立弱P→DR 屈強P→DR グロータッチ2段→強サンシュート→SA3","①4:13","屈強Pを低めに当てると、強弾→SA3がつながる（①4:03）"],
+ [1,"e","★★★","強サンフレア→強サンシュート→中サンライズ","①4:23","最後をチャージにもできる"],
+ [1,"e","★☆☆","ルミナスアッパー2段→強サンフレア→下ワープ→中サンライズ|SA1","①4:33"],
+ [1,"e","★☆☆","強サンライズ→強サンフレア→中サンライズ|SA1","①4:48","SA1で締めるなら、ストックはビームに回したほうが高くなりやすい（①5:04）"],
+ [2,"c","★★★","強サンフレア→前ワープ","①5:58"],
+ [2,"c","★☆☆","強サンフレア→前ステ 中サンライズ|SA1","①6:03"],
+ [2,"c","★★★","空中ビーム→SA3","①6:13"],
+ [2,"e","★☆☆","強サンフレア→強サンシュート→強サンシュート","①6:25","端で強弾×2は42Fの安全飛び（相手の無敵技をガードできる飛び込み）"],
+ [2,"e","★☆☆","ヘイローステップ→強サンフレア→中サンライズ|SA1","①6:37","SA3は入らない"],
+ [2,"e","★☆☆","強サンライズ→強サンフレア→中サンライズ","①6:49"],
+ [2,"e","★★☆","強サンライズ→J中P→強サンフレア→前ワープ","①7:01","（→チャージ）も可。J中Pは低めに当てる。高すぎると不利になる"],
+ [2,"e","★★★","チャージ→チャージ→ルミナスアッパー2段→強サンフレア→下ワープ→中サンライズ","①7:32","","スタン"],
+ [2,"c","★★★","ODサンフレア→下ワープ→中サンライズ","①7:48","2ストックからはODビームの価値がかなり上がる（①7:42）","OD"],
+ [2,"c","—","ODサンフレア→前ワープ","①7:54","空中ヒットのとき（下ワープはつながらない）","OD"],
+ [2,"c","★☆☆","ODサンフレア→下ワープ→立強K→SA1|SA3","①8:00","","OD"],
+ [2,"c","★★★","ODサンフレア→前ステ 強サンライズ","①8:06","","OD"],
+ [2,"c","—","ODサンフレア→前ステ ルミナスアッパー→ディレイ ルミナスアッパー2段→中サンライズ","①8:24","引強Pは低め当て。中ライズはディレイキャンセル。難しさは読めなかった","OD"],
+ [2,"c","★☆☆","ODサンフレア→J強K→中サンフレア→SA3","①8:30","ODビームからノーゲージでSA3に行くとき","OD"],
+ [2,"c","★☆☆","ODサンフレア→サテライトリープ→中サンライズ","①8:36","","OD"],
+ [2,"c","★☆☆","ODサンフレア→下ワープ→生ラッシュ エアリートス→生ラッシュ グロータッチ2段→立強K→SA1|SA3","①8:48","最後を中ライズにもできる","OD"],
+ [2,"c","★☆☆","ODサンフレア→生ラッシュ 屈強P→強サンライズ","①9:12","ODビームのあとに（→弱K）や（→前ステ）を挟む形もある（①9:18）。遠いと最速ではつながらない（①9:00）","OD"],
+ [2,"c","★☆☆","ODサンフレア→生ラッシュ 屈強P→DR ルミナスアッパー2段→中サンシュート→SA3","①9:48","","OD"],
+ [2,"c","★★☆","ヘイローステップ→ODサンフレア→生ラッシュ 屈強P→強サンライズ","①9:56","最後を もう一度 前強P→中ビーム にもできる","OD"],
+ [2,"e","★★☆","ODサンフレア→ルミナスアッパー2段→中サンライズ|チャージ","①10:02","ODビームのあとに（→前ステ弱P）を挟む形もある","OD"],
+ [2,"e","★★☆","チャージ→チャージ→ヘイローステップ→ODサンフレア→ルミナスアッパー2段→中サンフレア→中サンライズ|チャージ","①10:18","引強Ptcの2段目のキャンセルを遅らせるか、拾いを遅らせる（最速だと当たらない）","OD"],
+ [2,"e","★☆☆","チャージ→チャージ→ヘイローステップ→ODサンフレア→ルミナスアッパー2段→チャージ","①10:45","直接ためると重ね中段（→前中P）","OD"],
+ [2,null,"★☆☆","強サンライズ→ODサンフレア→生ラッシュ グロータッチ2段→生ラッシュ 屈中P→DR グロータッチ2段→SA1","①11:00","","強ライズ始動"],
+ [2,null,"★☆☆","強サンライズ→ODサンフレア→生ラッシュ グロータッチ2段→生ラッシュ 屈中P→DR 立強K→SA1|SA3","①11:12","","強ライズ始動"],
+ [3,"c","★★☆","ODサンフレア→前ステ ルミナスアッパー2段→強サンフレア→SA3","①11:18"],
+ [3,"c","★☆☆","ODサンフレア→下ワープ→強サンフレア→SA3","①11:30","下ワープはいろいろなコンボで応用がきく（①12:06）"],
+ [3,"e","★★★","ODサンフレア→前ステ ルミナスアッパー2段→強サンフレア→前ワープ→中サンライズ","①11:36"],
+ [3,"e","★★☆","ODサンフレア→前ステ ルミナスアッパー2段→前ワープ→強サンフレア→ODサンライズ→SA3","①11:48"],
+ [3,"e","★★☆","ODサンフレア→前ステ ルミナスアッパー2段→強サンフレア→強サンシュート→SA3","①11:54","強ビームのあとに（→屈中P）を挟む形もある"],
+ [3,null,"★☆☆","強サンライズ→ODサンフレア→強サンフレア→強サンシュート→中サンライズ","①12:12","","強ライズ始動"],
+ [3,null,"★☆☆","強サンライズ→ODサンフレア→強サンフレア→生ラッシュ グロータッチ2段→中サンライズ","①12:18","","強ライズ始動"],
+ [3,"e","★☆☆","ルミナスアッパー2段→ODサンフレア→チャージ→強サンフレア→強サンシュート→中サンライズ","①12:30","離れているとつながらない","端・スタン"],
+ [3,"e","★★☆","チャージ→チャージ→ヘイローステップ→ODサンフレア→ルミナスアッパー2段→強サンフレア→強サンシュート→SA3","①12:44","強ビームのあとに（→屈中P）を挟む形もある","端・スタン"],
+ [3,"e","★★★","チャージ→チャージ→ヘイローステップ→ODサンフレア→ルミナスアッパー2段→強サンフレア→前ワープ→中サンライズ","①12:56","","端・スタン"],
+ [4,"c","★☆☆","ODサンフレア→空中ODビーム→生ラッシュ 屈強P→強サンライズ","①13:26","とりあえずビームをつなごう。SAゲージがあればSA3まで（①13:14）"],
+ [4,"c","★☆☆","ODサンフレア→空中ODビーム→生ラッシュ 屈強P→DR ルミナスアッパー2段→中サンシュート→SA3","①13:38"],
+ [4,"e","★☆☆","ODサンフレア→前ステ ルミナスアッパー2段→強サンフレア→下ワープ→強サンシュート→SA3","①14:08","ODビームを当てたときは前ステ引強P。前強P→ODビームのときは直接引強P（①13:56）","端・スタン"],
+ [4,"e","★☆☆","ODサンフレア→前ステ ルミナスアッパー2段→ODサンフレア→チャージ→ODサンフレア→強サンシュート→中サンライズ","①14:14","","端・スタン"],
+ [4,"e","★☆☆","ODサンフレア→前ステ ルミナスアッパー2段→強サンフレア→下ワープ→生ラッシュ 屈強P→DR グロータッチ2段→強サンシュート→SA3","①14:22","","端・スタン"],
+ [4,"e","★☆☆","ODサンフレア→前ステ ルミナスアッパー2段→ODサンフレア→前ワープ→ODサンライズ→SA3","①14:40","ODビームのあとに（→屈弱K）。ODビームのあと最速ワープは入らない（①14:34）","端・スタン"],
+ [null,"a","","屈弱P→屈弱P→屈弱P→中サンライズ","②8:17","小技×n→中ライズ","弱始動"],
+];
+// 起き攻め：[名前, 本線, メモ, 出典, 場所, 分岐[[条件, 並び, メモ]]]
+const V_OKI=[
+ ["強ライズ後（基本）","強サンライズ→チャージ→前ステ","すぐストックをためて、前ステで+5。強ライズはストックを回収できる（②10:36）","②",null,
+  [["投げ","投げ","重ね投げ"],["打撃","屈弱P","重ね屈弱P。バクステも捕まえる。弱Pが持続になりガード+1・ヒット+7。9F以上のSAを詐欺れる（②10:54）"],["無敵技を読む","ディレイ 投げ","遅らせ投げ。無敵技を見てガード、投げは抜けられる（②11:12）"]]],
+ ["強ライズ後（遅らせビーム）","強サンライズ→ディレイ 中サンフレア→屈中P","中ビームを遅らせて、屈中Pを+9で重ねる。ダメージ重視なら遅らせビーム締め。遅らせると前ステ×2のあとに+6〜9F（②12:06・12:15）","②",null,
+  [["ヒット","立中K","難しければ 屈中P→屈中P。中Kは発生8F、屈中Pは6Fなので屈中Pのほうが安定（②12:24）"]]],
+ ["端の中ライズ後","屈弱K→立弱K","小足→弱Kで+4（②12:42。声では「コアコパ」だが画面で間違いと訂正あり）","②","e",
+  [["投げ","投げ","重ね投げ"],["シミー","シミー→立中K→強サンライズ","シミーから中K→強ライズに行けるとGOOD（②6:25）"],["打撃","立中K→屈中P","立中Kを空振りして、重ね屈中P"]]],
+ ["ストック1のビーム後（前ワープ）","強サンフレア→前ワープ","近くで強ビームが当たると前ワープ後+11。前ワープからのラッシュは五分なので暗転返しが可能（①2:16）","①",null,
+  [["相手が暴れる","生ラッシュ","前ワープ→ラッシュで相手の技をくぐれる"]]],
+ ["強ライズ後（2ストック）","強サンライズ→空中ビーム→中サンライズ→前ステ","中ライズは少し遅らせる。端に完全に届いたら 下ワープ→チャージ で+5（①7:19）","①",null,[]],
+ ["弱始動（ゲージなし）","屈弱P→屈弱P→屈弱P→中サンライズ→前ステ","ゲージ無しの起き攻めは弱め","②",null,
+  [["投げ","投げ","後ろ受け身に負ける"],["打撃","屈弱P","しゃがみ弱P連打"]]],
+ ["弱始動（ゲージあり）","屈弱P→屈弱P→屈弱P→中サンライズ→生ラッシュ","ゲージがあるならラッシュ起き攻め、無いなら前ステ（②8:41）。ラッシュ屈強Pはインパクトに強く、ガード後の状況が良い（②8:57）","②",null,
+  [["基本","立強K→エアリートス→中サンライズ","まずはラッシュ強Kを埋めてみよう（②9:37）"],["屈強P ヒット","屈強P→立弱P→立弱K→中サンライズ","ヒット時 弱P→弱K→中ライズ（②9:13）"],["屈強P カウンター","屈強P→エアリートス","カウンター時は中Pにできるとダメージアップ（②9:13）"]]],
+ ["端：下ワープ→チャージ","下ワープ→チャージ","完全に端に届くなら+5（①7:19）","①","e",[]],
+];
+const V_COMBO_BR=[
+ [null,"a","","屈中K→DR 立中K→強サンライズ","②10:09","中足キャンセルラッシュからは中K→強ライズ。強K締めより少し安いが起き攻めが段違い","中始動（いちばん大事）","強ライズ後（基本）",
+  [["ヒット確認が苦手","屈中K→DR 立強K","立強Kを入れ込んでもOK（②10:18）"]]],
+ [null,"a","","生ラッシュ 屈強P","②9:13","","ラッシュ屈強P","",
+  [["ヒット","立弱P→立弱K→中サンライズ",""],["カウンター","エアリートス","中Ptc。ダメージアップ"]]],
+ [null,"a","","立強K","②13:00","立ち回りで強Kが当たったら","立ち回りの強K","",
+  [["ヒット","立弱P→中サンライズ",""],["カウンター","エアリートス","中PTC"],["パニカン","中サンライズ","強Kを入れ込んでもパニッシュカウンターから拾える（②6:35）"]]],
+];
+const V_MIND=["まずは弾設置→ラッシュを覚える（②3:12）","弾は、ぎりぎり当たらない距離で置く（②3:55）","遠い距離はラッシュ強K、近い距離はラッシュ屈強P（②5:45）","屈強Pは中Pで暴れ潰しができる。強Kだと暴れ潰しが小足になる（②4:55・5:05）","ヒットしたらストックをためる（②7:15）","ゲージがあるなら、キャンセルラッシュが強い（②7:45）","コンボは、その後の起き攻めもセットで覚える（②）","めくりは空対空で落とす（②）","無敵技を読むなら遅らせ投げ（②11:12）"];
+
+// ===== 状態 =====
+let bookKind="combo",fStock="all",fPlace="all";
+let B=null,cat="norm",buf="",condOpen=false;
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const list=()=>{const c=C();c.combos=c.combos||[];return c.combos};
+const usage=()=>{const c=C();c.use=c.use||{};return c.use};
+const seed=()=>{const c=S.c.ingrid||(S.c.ingrid={hue:45,mr:[],mind:[]});c.combos=[];c.mind=V_MIND.slice();
+ const okiIds={};
+ V_OKI.forEach(([title,s,memo,src,place,brs])=>{const id=uid();okiIds[title]=id;c.combos.push({id,kind:"oki",mode:"C",title,toks:P(s),memo,src:"動画"+src,place,stock:null,after:V_AFTER[title]||"",br:brs.map(([cd,bs,m])=>({c:cd,toks:P(bs),memo:m||"",link:null})),vid:1})});
+ V_COMBO_BR.forEach(([st,pl,df,s,src,memo,title,oki,brs])=>c.combos.push({id:uid(),kind:"combo",mode:"C",stock:st,place:pl,diff:df,toks:P(s),src:"動画"+src,memo,title,next:oki?[okiIds[oki]]:[],br:brs.map(([cd,bs,m])=>({c:cd,toks:P(bs),memo:m||"",link:null})),vid:1}));
+ V_COMBO.forEach(([st,pl,df,s,src,memo,title])=>c.combos.push({id:uid(),kind:"combo",mode:"C",stock:st,place:pl,diff:df,toks:P(s),src:"動画"+src,memo:memo||"",title:title||"",next:[],br:[],vid:1}));
+};
+const V_AFTER={"端の中ライズ後":"中サンライズ"};
+if(!S.seeded){seed();S.seeded=2;save()}
+if(S.seeded===1){const c=S.c.ingrid;(c&&c.combos||[]).forEach(o=>{if(o.vid&&V_AFTER[o.title])o.after=V_AFTER[o.title]});S.seeded=2;save()}
+// ===== 「このあと」 =====
+const lastMoves=toks=>{const r=[];for(let i=toks.length-1;i>=0;i--){const t=toks[i];if(t.t==="sep")break;if(t.t==="move"||t.t==="raw")r.push(t.n)}return r};
+const nextIds=x=>x.next||(x.oki?[x.oki]:[]);
+const autoNext=x=>x.kind!=="combo"||x.auto===false?[]:list().filter(o=>o.kind==="oki"&&o.after&&o.id!==x.id&&lastMoves(x.toks).includes(o.after)&&!(o.place&&o.place!=="a"&&o.place!==x.place)&&!nextIds(x).includes(o.id));
+const nextOf=x=>[...nextIds(x).map(id=>list().find(o=>o.id===id)).filter(Boolean).map(o=>({o,a:0})),...autoNext(x).map(o=>({o,a:1}))];
+const nameOfX=o=>(o.kind==="oki"?"起き攻め":"コンボ")+"「"+(o.title||o.toks.filter(t=>t.n&&t.t!=="sep").slice(0,3).map(t=>dn(t.n)).join(" "))+"」";
+
+// ===== 技の呼び名 =====
+const AL=()=>{const c=C();c.alias=c.alias||{};return c.alias};
+const dn=n=>AL()[n]||n;
+const V_ALIAS={"弱サンフレア":"弱ビーム","中サンフレア":"中ビーム","強サンフレア":"強ビーム","ODサンフレア":"ODビーム","弱サンシュート":"弱弾","中サンシュート":"中弾","強サンシュート":"強弾","弱サンライズ":"弱ライズ","中サンライズ":"中ライズ","強サンライズ":"強ライズ","ODサンライズ":"ODライズ","ルミナスアッパー":"引強P","ルミナスアッパー2段":"引強Ptc","グロータッチ":"引中K","グロータッチ2段":"引中Ktc","エアリートス":"中Ptc","サテライトリープ":"J強Ktc","ヘイローステップ":"前強P","サンブライト":"前中P","生ラッシュ":"ラッシュ","DR":"cr"};
+const aliasGroups=()=>{const id=S.cur,d=hasData(id),k=kit(id);const gs=[{g:"通常技",v:NORM_ROWS.flatMap(([k])=>BTN6.map(b=>[k+b,""]))}];
+ if(d){ING_SP.forEach(g=>gs.push({g:g.g,v:g.v.map(v=>[v[0],v[1]])}));gs.push({g:"SA",v:ING_SA.map(v=>[v[0],v[1]])})}
+ else if(k){k.sp.forEach(g=>gs.push({g:g.g,v:g.v.map(v=>[v[0],v[1]])}));gs.push({g:"SA",v:k.sa.map(v=>[v[0],v[1]])})}
+ else gs.push({g:"SA",v:["SA1","SA2","SA3","CA"].map(n=>[n,""])});
+ COMMON.forEach(g=>gs.push({g:g.g,v:g.v.map(v=>[v[0],v[1]])}));return gs};
+const drawAlias=()=>{const q=$("aSearch").value.trim();const al=AL();$("aChar").textContent=nameOf(S.cur);
+ $("aVideo").hidden=!hasData(S.cur);
+ $("alist").innerHTML=aliasGroups().map(g=>{const vs=g.v.filter(([n])=>!q||n.includes(q)||(al[n]||"").includes(q));if(!vs.length)return "";
+  return `<div class="grp"><h4>${esc(g.g)}</h4>${vs.map(([n,inp])=>`<label class="arow"><span><b>${esc(n)}</b>${inp?`<small>${esc(inp)}</small>`:""}</span><input data-al="${esc(n)}" value="${esc(al[n]||"")}" placeholder="呼び名"></label>`).join("")}</div>`}).join("")||`<p class="hint">見つかりません</p>`};
+const openAlias=()=>{$("aSearch").value="";drawAlias();$("asheet").classList.add("on")};
+const closeAlias=()=>{$("asheet").classList.remove("on");save();if(B)drawB();drawBook();drawToday()};
+$("openAlias").addEventListener("click",openAlias);
+$("aClose").addEventListener("click",closeAlias);
+$("aSearch").addEventListener("input",drawAlias);
+$("alist").addEventListener("input",e=>{const n=e.target.dataset.al;if(n==null)return;const v=e.target.value.trim();const al=AL();if(v)al[n]=v;else delete al[n];save()});
+$("aVideo").addEventListener("click",()=>{const al=AL();Object.entries(V_ALIAS).forEach(([k,v])=>{if(!al[k])al[k]=v});save();drawAlias()});
+$("aReset").addEventListener("click",()=>{if(!confirm("呼び名をすべて消して、公式の名前に戻しますか？"))return;C().alias={};save();drawAlias()});
+
+// ===== 並びの表示 =====
+const tokHTML=(t,mode,at)=>{
+ const a=at!=null?` data-i="${at}"`:"";
+ if(t.t==="sep")return `<span class="sp"${a} title="${t.n==="＞"?"キャンセル":"つなぎ"}">${t.n}</span>`;
+ if(t.t==="or")return `<span class="or"${a}>or</span>`;
+ if(t.t==="raw")return `<span class="tk raw"${a}><b>${esc(t.n)}</b></span>`;
+ const inp=inputOf(S.cur,t.n,mode);
+ return `<span class="tk${isPre(t.n)?" pre":""}"${a} title="${esc(t.n)}"><b>${esc(dn(t.n))}</b>${inp?`<small>${esc(inp)}</small>`:""}</span>`;
+};
+const seqHTML=(toks,mode)=>`<div class="seq">${toks.map(t=>tokHTML(t,mode)).join("")}</div>`;
+
+// ===== コンボ帳の一覧 =====
+const placeName={c:"中央",ne:"端付近",e:"端",a:"どこでも"};
+const brHTML=(b,mode)=>{const l=b.link?list().find(o=>o.id===b.link):null;
+ return `<div class="br"><span class="cond">${esc(b.c)}</span><div>${b.toks.length?seqHTML(b.toks,mode):""}${l?`<div class="lk">→ ${l.kind==="oki"?"起き攻め":"コンボ"}「${esc(l.title||"名前なし")}」${seqHTML(l.toks,l.mode)}</div>`:""}${b.memo?`<div class="memo">${esc(b.memo)}</div>`:""}</div></div>`};
+const cardHTML=x=>{
+ const g=C().gauge;const nx=x.kind==="combo"?nextOf(x):[];
+ return `<div class="ccard" data-id="${x.id}">
+  <div class="meta">${x.title?`<b class="ttl">${esc(x.title)}</b>`:""}
+   <span class="badge${x.mode==="M"?" m":""}">${x.mode==="M"?"モダン":"クラシック"}</span>
+   ${x.stock!=null&&g?`<span class="badge">${esc(g.name.replace(/ストック$/,""))} ${x.stock}</span>`:""}
+   ${x.place?`<span class="badge">${placeName[x.place]}</span>`:""}
+   ${x.diff?`<span class="badge">${x.diff}</span>`:""}
+   ${x.src?`<span class="badge src">${esc(x.src)}</span>`:""}
+   ${x.after?`<span class="badge m">「${esc(x.after)}」で終わるコンボに自動で出す</span>`:""}
+   <span class="acts">${x.kind==="combo"?`<button class="star${x.star?" on":""}" data-a="star" aria-label="今日の練習にする">⭐</button>`:""}<button data-a="edit" aria-label="直す">✎</button></span></div>
+  ${seqHTML(x.toks,x.mode)}
+  ${x.memo?`<div class="memo">${esc(x.memo)}</div>`:""}
+  ${(x.br||[]).length?`<div class="brs">${x.br.map(b=>brHTML(b,x.mode)).join("")}</div>`:""}
+  ${nx.map(({o,a})=>`<div class="okilink">このあと${a?`<span class="auto">自動</span>`:""}：<b>${esc(nameOfX(o))}</b>${seqHTML(o.toks,o.mode)}${(o.br||[]).length?`<div class="brs">${o.br.map(b=>brHTML(b,o.mode)).join("")}</div>`:""}</div>`).join("")}
+ </div>`};
+const drawFilters=()=>{const g=C().gauge;
+ $("filters").innerHTML=bookKind!=="combo"?"":`<select id="fsStock" aria-label="ストックでしぼる"><option value="all">${g?esc(g.name.replace(/ストック$/,"")):"ゲージ"}：すべて</option>${g?Array.from({length:g.max+1},(_,i)=>`<option value="${i}"${fStock==i?" selected":""}>${i}</option>`).join(""):""}</select>
+ <select id="fsPlace" aria-label="場所でしぼる"><option value="all">場所：すべて</option>${Object.entries(placeName).map(([k,v])=>`<option value="${k}"${fPlace===k?" selected":""}>${v}</option>`).join("")}</select>`;
+ if($("fsStock"))$("fsStock").value=fStock;if($("fsPlace"))$("fsPlace").value=fPlace;};
+const drawBook=()=>{
+ document.querySelectorAll("#bookKind button").forEach(b=>b.classList.toggle("on",b.dataset.k===bookKind));
+ drawFilters();
+ let xs=list().filter(x=>x.kind===bookKind);
+ if(bookKind==="combo"){if(fStock!=="all")xs=xs.filter(x=>x.stock==fStock);if(fPlace!=="all")xs=xs.filter(x=>x.place===fPlace)}
+ $("bookCount").textContent=xs.length+"件";
+ $("bookList").innerHTML=xs.length?xs.map(cardHTML).join(""):`<div class="empty" style="margin:0 16px">まだありません。「＋ 追加」から入れてください。</div>`;
+ $("vidDel").hidden=!list().some(x=>x.vid);
+};
+$("filters").addEventListener("change",e=>{if(e.target.id==="fsStock")fStock=e.target.value;if(e.target.id==="fsPlace")fPlace=e.target.value;drawBook()});
+const drawToday=()=>{
+ const xs=list().filter(x=>x.kind==="combo"&&x.star);
+ $("todayList").innerHTML=xs.length?`<div class="tlist">${xs.map(cardHTML).join("")}</div>`:`<div class="empty">コンボ帳で⭐をつけると、ここに出ます。</div>`;
+};
+const onCard=e=>{const b=e.target.closest("button[data-a]");if(!b)return;const id=b.closest(".ccard").dataset.id;const x=list().find(o=>o.id===id);if(!x)return;
+ if(b.dataset.a==="star"){x.star=!x.star;save();drawBook();drawToday()}
+ if(b.dataset.a==="edit")openB(x)};
+$("bookList").addEventListener("click",onCard);
+$("todayList").addEventListener("click",onCard);
+$("bookKind").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;bookKind=b.dataset.k;drawBook()});
+$("vidDel").addEventListener("click",()=>{if(!confirm("動画から入れたコンボ・起き攻めをすべて消します。自分で入れたものは残ります。消したものは元に戻せません。よいですか？"))return;
+ const c=C();c.combos=list().filter(x=>!x.vid);save();drawBook();drawToday()});
+
+// ===== 入力シート =====
+const cur=()=>B.at<0?B.toks:B.br[B.at].toks;
+const openB=x=>{
+ B=x?JSON.parse(JSON.stringify(x)):{id:null,kind:bookKind,mode:S.mode||"C",toks:[],br:[],stock:null,place:null,star:false,memo:"",next:[],title:""};
+ B.br=B.br||[];if(B.kind==="combo"){B.next=nextIds(B).slice();delete B.oki}B.at=-1;buf="";condOpen=false;cat=B.kind==="oki"?"move":"norm";
+ $("bTitle").textContent=(x?"直す：":"追加：")+(B.kind==="combo"?"コンボ":"起き攻め");
+ $("bDel").hidden=!x;
+ $("more").open=false;$("bsheet").classList.add("on");drawB();drawFields();
+};
+const closeB=()=>{$("bsheet").classList.remove("on");B=null};
+$("addBtn").addEventListener("click",()=>openB(null));
+$("bClose").addEventListener("click",closeB);
+
+const CATS=()=>[["often","よく使う"],["norm","通常技"],["sp","特殊・必殺"],["sa","SA"],["drive","ドライブ"],["move","移動・起き攻め"],["pad","入力パッド"]];
+const CONDS=["ヒット","カウンター","パニカン","ガード","投げ","打撃","シミー","様子見","相手が暴れる","無敵技を読む"];
+const linkOpts=sel=>`<option value="">（つなげない）</option>`+list().filter(o=>!B||o.id!==B.id).map(o=>`<option value="${o.id}"${sel===o.id?" selected":""}>${o.kind==="oki"?"起き攻め":"コンボ"}：${esc((o.title?o.title+"｜":"")+o.toks.filter(t=>t.n&&t.t!=="sep").slice(0,3).map(t=>t.n).join(" "))}</option>`).join("");
+const drawB=()=>{
+ document.querySelectorAll("#modeSeg button").forEach(b=>b.classList.toggle("on",b.dataset.m===B.mode));
+ const stripIn=(toks,on)=>(toks.length||(on&&buf))?toks.map((t,i)=>tokHTML(t,B.mode,i)).join("")+(on&&buf?`<span class="buf">${esc(buf)}…</span>`:""):`<span class="ph">${on?"下の技をタップすると、ここに並びます":"タップしてから技を選ぶ"}</span>`;
+ $("mainT").classList.toggle("on",B.at<0);
+ $("mainT").querySelector(".tlabel").textContent=B.kind==="combo"?"コンボ（本線）":"起き攻め（本線）";
+ $("strip").innerHTML=stripIn(B.toks,B.at<0);
+ $("brs").innerHTML=B.br.map((b,k)=>`<div class="tgt br-ed${B.at===k?" on":""}" data-b="${k}">
+   <div class="tlabel"><span class="cond">${esc(b.c)}</span> のとき <button class="bx" data-bx="${k}" aria-label="この分岐を消す">×</button></div>
+   <div class="strip bstrip">${stripIn(b.toks,B.at===k)}</div>
+   <div class="brx"><select data-bl="${k}" aria-label="ほかのコンボや起き攻めにつなげる">${linkOpts(b.link)}</select><input data-bm="${k}" value="${esc(b.memo||"")}" placeholder="メモ"></div></div>`).join("");
+ drawNext();
+ $("condRow").hidden=!condOpen;
+ $("condRow").innerHTML=CONDS.map(c=>`<button data-c="${c}">${c}</button>`).join("")+`<input id="condFree" placeholder="自分で書く"><button data-c="__free">決定</button>`;
+ {const tg=$("tgts"),on=tg.querySelector(".tgt.on");if(on&&(on.offsetTop<tg.scrollTop||on.offsetTop+on.offsetHeight>tg.scrollTop+tg.clientHeight))tg.scrollTop=on.offsetTop-4}
+ $("cats").innerHTML=CATS().map(([k,l])=>`<button class="${k===cat?"on":""}" data-c="${k}">${l}</button>`).join("")+`<button data-c="__alias">✎ 呼び名</button>`;
+ drawPicker();
+};
+const mvBtn=(n,sub,dis)=>`<button class="mv" data-n="${esc(n)}"${dis?" disabled":""}><b>${esc(dn(n))}</b>${sub?`<small>${esc(sub)}</small>`:""}</button>`;
+const drawPicker=()=>{
+ const id=S.cur,M=B.mode==="M",d=hasData(id),K=kit(id),NM=normM(id),SPG=d?ING_SP:(K?K.sp:null),SAL=d?ING_SA:(K?K.sa:null);let h="";
+ if(cat==="often"){const u=usage();const top=Object.entries(u).sort((a,b)=>b[1]-a[1]).slice(0,12).map(x=>x[0]);
+  h=top.length?`<div class="row">${top.map(n=>mvBtn(n,inputOf(id,n,B.mode))).join("")}</div>`:`<p class="hint">使った技が、多い順にここに並びます。</p>`}
+ if(cat==="norm"){h=`<div class="ngrid"><span></span>${BTN6.map(b=>`<span class="ch6">${b}</span>`).join("")}`+
+  NORM_ROWS.map(([k])=>`<span class="rl">${k}</span>`+BTN6.map(b=>{const n=k+b;const mi=M&&NM?NM[n]:"";const dis=M&&NM&&NM[n]===null;return `<button class="mv${b.endsWith("P")?" P":""}" data-n="${n}"${dis?" disabled":""}><b>${esc(AL()[n]||b)}</b>${M?`<small>${dis?"なし":esc(mi||"")}</small>`:""}</button>`}).join("")).join("")+`</div>`+
+  (M&&NM?`<p class="hint">モダンで出せない技は薄く表示しています（公式のモダン表に無いもの）。</p>`:"")+(M&&!NM?`<p class="hint">このキャラの技データがまだありません（設定 → 技データ）。</p>`:"")}
+ const off=v=>!d&&(M?!v[2]:v[3]===1);
+ if(cat==="sp"){h=SPG?SPG.map(g=>{const vs=g.v.map((v,i)=>[v,i]).filter(([v])=>M||!off(v));if(!vs.length)return "";const r3=vs.length===3||!g.s;return `<div class="grp"><h4>${esc(g.g)}</h4><div class="row${r3?" r3":""}">${vs.map(([v,i])=>{const dis=off(v);return `<button class="mv" data-n="${esc(v[0])}"${dis?" disabled":""}><b>${AL()[v[0]]?esc(AL()[v[0]]):g.s?esc(g.s[i]):esc(v[0])}</b>${dis?"<small>なし</small>":(M?v[2]:v[1])?`<small>${esc(M?v[2]:v[1])}</small>`:""}</button>`}).join("")}</div></div>`}).join("")+(d?`<p class="hint">「動画の呼び方」のワープ・チャージは、公式の技名との対応を確かめていないので、動画の呼び方のまま入れています。</p>`:`<p class="hint">公式フレーム表の技です。モダンで「なし」と薄く出る技は、公式のモダンの表に無いものです。</p>`)
+  :`<p class="hint">このキャラの技データがまだありません。設定の「技データ」でファイルを読み込むと入ります。それまでは「入力パッド」で入れられます。</p>`}
+ if(cat==="sa"){h=SAL?`<div class="row r3">${SAL.filter(v=>M||!off(v)).map(v=>off(v)?mvBtn(v[0],"なし",1):mvBtn(v[0],M?v[2]:v[1])).join("")}</div>`+(d?`<p class="hint">SA1・SA2 はボタン長押しで Lv が上がります（公式より）。</p>`:""):`<div class="row">${["SA1","SA2","SA3","CA"].map(n=>mvBtn(n,"")).join("")}</div>`}
+ if(cat==="drive"||cat==="move"){const g=COMMON[cat==="drive"?0:1];h=`<div class="row r3">${g.v.map(v=>mvBtn(v[0],M?v[2]:v[1])).join("")}</div>`}
+ if(cat==="pad"){const dirs=[["7","↖"],["8","↑"],["9","↗"],["4","←"],["5","・"],["6","→"],["1","↙"],["2","↓"],["3","↘"]];
+  const bs=M?["弱","中","強","SP","A","DI","DP"]:["弱P","中P","強P","PP","弱K","中K","強K","KK"];
+  h=`<div class="padwrap"><div class="pad">${dirs.map(([k,a])=>`<button class="mv" data-d="${k}"><b>${a}</b><small>${k}</small></button>`).join("")}</div>
+  <div class="btns">${bs.map(b=>`<button class="mv${/P$/.test(b)?" P":""}" data-b="${b}"><b>${b}</b></button>`).join("")}</div>
+  <p class="hint">方向（数字）を押してからボタンを押すと、1つの入力になります。例：↓↘→＋強P ＝ 236強P${M?"／A を押すと「A＋ボタン」になります":""}</p>
+  <div class="freein"><input id="freeIn" placeholder="自由に書く（例：ホールド）"><button class="btn" id="freeAdd" type="button">追加</button></div></div>`}
+ $("picker").innerHTML=h;
+};
+const add=t=>{const a=cur();if(needSep(a[a.length-1]))a.push({t:"sep",n:"＞"});a.push(t)};
+$("cats").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;if(b.dataset.c==="__alias"){openAlias();return}cat=b.dataset.c;drawB()});
+$("modeSeg").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;B.mode=b.dataset.m;S.mode=B.mode;buf="";save();drawB()});
+$("picker").addEventListener("click",e=>{
+ if(e.target.id==="freeAdd"){const v=$("freeIn").value.trim();if(v){add({t:"raw",n:v});drawB()}return}
+ const b=e.target.closest("button.mv");if(!b||b.disabled)return;
+ if(b.dataset.n){add({t:"move",n:b.dataset.n});const u=usage();u[b.dataset.n]=(u[b.dataset.n]||0)+1;drawB();return}
+ if(b.dataset.d){buf+=b.dataset.d==="5"&&buf===""?"":b.dataset.d;drawB();return}
+ if(b.dataset.b){if(b.dataset.b==="A"){buf+="A";drawB();return}
+  const v=buf.replace(/A/g,"")+(buf.includes("A")?"A":"")+b.dataset.b;buf="";add({t:"raw",n:v});drawB()}
+});
+// 並びの操作：区切りをタップ＝＞と→を切り替え、技をタップ＝消す。枠をタップ＝入れる先を切り替え
+$("swrap").addEventListener("click",e=>{
+ const bx=e.target.closest("[data-bx]");if(bx){const k=+bx.dataset.bx;if(confirm(`「${B.br[k].c}」の分岐を消しますか？`)){B.br.splice(k,1);B.at=-1;drawB()}return}
+ if(e.target.closest("select,input"))return;
+ const tg=e.target.closest(".tgt");if(!tg)return;
+ const at=tg.id==="mainT"?-1:+tg.dataset.b;
+ const el=e.target.closest("[data-i]");
+ if(at!==B.at){B.at=at;buf="";drawB();return}
+ if(!el)return;const a=cur();const i=+el.dataset.i;const t=a[i];
+ if(t.t==="sep"){t.n=t.n==="＞"?"→":"＞"}
+ else if(t.t==="or"){a.splice(i,1,{t:"sep",n:"→"})}
+ else{a.splice(i,1);if(isJoin(a[i]))a.splice(i,1);else if(isJoin(a[i-1]))a.splice(i-1,1)}
+ drawB()});
+$("brs").addEventListener("change",e=>{if(e.target.dataset.bl!=null)B.br[+e.target.dataset.bl].link=e.target.value||null});
+$("brs").addEventListener("input",e=>{if(e.target.dataset.bm!=null)B.br[+e.target.dataset.bm].memo=e.target.value});
+$("condRow").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;let c=b.dataset.c;if(c==="__free"){c=$("condFree").value.trim();if(!c)return}
+ B.br.push({c,toks:[],memo:"",link:null});B.at=B.br.length-1;condOpen=false;buf="";drawB()});
+document.querySelector(".striptools").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const a=cur();
+ if(b.id==="bBr"){condOpen=!condOpen;drawB();return}
+ if(b.id==="bUndo"){if(buf){buf=buf.slice(0,-1)}else{a.pop();if(isJoin(a[a.length-1]))a.pop()}drawB();return}
+ if(b.dataset.sep){const last=a[a.length-1];if(!last)return;if(isJoin(last))a[a.length-1]={t:"sep",n:b.dataset.sep};else a.push({t:"sep",n:b.dataset.sep});drawB();return}
+ if(b.dataset.or!=null){const last=a[a.length-1];if(!last)return;if(isJoin(last))a[a.length-1]={t:"or"};else a.push({t:"or"});drawB();return}
+ if(b.dataset.pre){add({t:"move",n:"ディレイ"});drawB()}
+});
+const drawNext=()=>{const nb=$("nextBox");if(B.kind!=="combo"){nb.innerHTML="";return}
+ const sel=B.next.map(id=>list().find(o=>o.id===id)).filter(Boolean);const au=autoNext(B);
+ const lm=lastMoves(B.toks);
+ const sug=list().filter(o=>o.kind==="oki"&&!B.next.includes(o.id)&&!au.includes(o)&&o.toks[0]&&lm.includes(o.toks[0].n));
+ const opt=k=>list().filter(o=>o.kind===k&&o.id!==B.id&&!B.next.includes(o.id)).map(o=>`<option value="${o.id}">${esc(nameOfX(o))}</option>`).join("");
+ nb.innerHTML=`<div class="tlabel">このあと（起き攻め・続きのコンボ）</div>
+ <div class="nchips">${sel.map(o=>`<span class="nchip on">${esc(nameOfX(o))}<button data-nx="${o.id}" aria-label="外す">×</button></span>`).join("")}
+ ${au.map(o=>`<span class="nchip au">自動：${esc(nameOfX(o))}</span>`).join("")}
+ ${sug.map(o=>`<button class="nchip sug" data-sug="${o.id}">＋ 候補：${esc(nameOfX(o))}</button>`).join("")}
+ ${!sel.length&&!au.length&&!sug.length?`<span class="hint">まだありません</span>`:""}</div>
+ <select id="nextSel" aria-label="登録ずみから選ぶ"><option value="">＋ 登録ずみの起き攻め・コンボから選ぶ</option><optgroup label="起き攻め">${opt("oki")}</optgroup><optgroup label="コンボ">${opt("combo")}</optgroup></select>
+ <label class="ck"><input type="checkbox" id="autoCk"${B.auto!==false?" checked":""}> 締めの技が同じ起き攻めを、自動で出す</label>`};
+$("nextBox").addEventListener("click",e=>{const x=e.target.closest("[data-nx]");if(x){B.next=B.next.filter(id=>id!==x.dataset.nx);drawNext();return}
+ const g=e.target.closest("[data-sug]");if(g){B.next.push(g.dataset.sug);drawNext()}});
+$("nextBox").addEventListener("change",e=>{if(e.target.id==="nextSel"&&e.target.value){B.next.push(e.target.value);drawNext()}
+ if(e.target.id==="autoCk"){B.auto=e.target.checked;drawNext()}});
+// くわしく
+const drawFields=()=>{const g=C().gauge;const okis=list().filter(x=>x.kind==="oki");
+ $("fields").innerHTML=`<label>名前（なくてもOK）<input id="fTitle" value="${esc(B.title||"")}" placeholder="${B.kind==="combo"?"例：端 2ゲージ":"例：中サンライズ後"}"></label>
+ ${g?`<div><div class="hint">使う${esc(g.name)}</div><div class="chips" id="fStock">${Array.from({length:g.max+1},(_,i)=>`<button type="button" data-v="${i}" class="${B.stock===i?"on":""}">${i}</button>`).join("")}</div></div>`:""}
+ <div><div class="hint">場所</div><div class="chips" id="fPlace">${Object.entries(placeName).map(([k,v])=>`<button type="button" data-v="${k}" class="${B.place===k?"on":""}">${v}</button>`).join("")}</div></div>
+ ${B.kind==="oki"?`<label>この技で終わるコンボには、いつもこの起き攻めを出す<select id="fAfter"><option value="">（使わない）</option>${[...new Set([...pool(S.cur).map(x=>x[0]),...NORM_ROWS.flatMap(([k])=>BTN6.map(b=>k+b))])].map(n=>`<option${B.after===n?" selected":""}>${esc(n)}</option>`).join("")}</select></label><p class="hint" style="margin-top:-4px">場所を決めておくと、同じ場所のコンボにだけ出ます（例：端の中サンライズ後）</p>`:""}
+ <label>メモ<textarea id="fMemo" placeholder="例：屈中Kは先端だと届かない">${esc(B.memo||"")}</textarea></label>`;
+};
+$("fields").addEventListener("click",e=>{const b=e.target.closest(".chips button");if(!b)return;const box=b.parentElement.id;
+ if(box==="fStock"){const v=+b.dataset.v;B.stock=B.stock===v?null:v}
+ if(box==="fPlace"){B.place=B.place===b.dataset.v?null:b.dataset.v}
+ drawFields();drawNext()});
+$("fields").addEventListener("input",e=>{if(e.target.id==="fTitle")B.title=e.target.value;if(e.target.id==="fMemo")B.memo=e.target.value});
+$("fields").addEventListener("change",e=>{if(e.target.id==="fAfter")B.after=e.target.value});
+const trim=a=>{while(a.length&&isJoin(a[a.length-1]))a.pop()};
+$("bSave").addEventListener("click",()=>{if(!B.toks.length){B.at=-1;drawB();$("strip").innerHTML=`<span class="ph" style="color:var(--acc)">本線に技を1つ以上入れてください</span>`;return}
+ trim(B.toks);B.br.forEach(b=>trim(b.toks));const at=B.at;delete B.at;
+ const xs=list();if(B.id){const i=xs.findIndex(x=>x.id===B.id);xs[i]=B}else{B.id=uid();xs.unshift(B)}
+ bookKind=B.kind;save();closeB();drawBook();drawToday()});
+$("bDel").addEventListener("click",()=>{if(!B||!B.id)return;if(!confirm("これを消しますか？消したものは元に戻せません。"))return;
+ const c=C();c.combos=list().filter(x=>x.id!==B.id);c.combos.forEach(x=>{if(x.oki===B.id)x.oki=null;if(x.next)x.next=x.next.filter(id=>id!==B.id);(x.br||[]).forEach(b=>{if(b.link===B.id)b.link=null})});save();closeB();drawBook();drawToday()});
+
+// ===== 意識すること =====
+$("mindForm").addEventListener("submit",e=>{e.preventDefault();const v=$("mindIn").value.trim();if(!v)return;C().mind.push(v);$("mindIn").value="";save();drawMind()});
+$("mind").addEventListener("click",e=>{const b=e.target.closest("[data-mx]");if(!b)return;const m=C().mind;const k=+b.dataset.mx;if(!confirm(`「${m[k]}」を消しますか？`))return;m.splice(k,1);save();drawMind()});
+
+// ===== フレーム表 =====
+let fChar=null,fCat="all",fOpen=-1,fMode=null;
+const FCATS=[["all","すべて"],["通常技","通常技"],["特殊技","特殊技"],["必殺技","必殺技"],["スーパーアーツ","SA"],["通常投げ","投げ"],["共通システム","共通"]];
+const num=v=>{const m=String(v||"").match(/[-+]?\d+/);return m?+m[0]:null};
+const isPlus=v=>/^\+?\d/.test(String(v||""))&&num(v)>0;
+const bCls=v=>isPlus(v)?" plus":(num(v)!=null&&/^-/.test(String(v))&&num(v)<=-4?" neg":"");
+const fmt=v=>v?(isPlus(v)&&!/^\+/.test(v)?"+"+v:v):"";
+const akey=r=>{if(r.g==="通常技"){const m=r.n.replace(/\s/g,"").match(/^(立ち|しゃがみ|ジャンプ)(弱|中|強)(P|K)/);if(m)return NK[m[1]]+m[2]+m[3]}return normName(r.n)};
+const fdet=r=>`<dl class="fdet">${[["持続",r.a],["硬直",r.r],["キャンセル",r.c],["ダメージ",r.d],["属性",r.at],["条件",r.cd],["備考",r.no]].filter(x=>x[1]).map(([k,v])=>`<dt>${k}</dt><dd>${esc(v)}</dd>`).join("")||"<dt>くわしい数字</dt><dd>公式の表にありません</dd>"}</dl>`;
+const drawFrame=()=>{
+ if(!fChar)fChar=S.cur;const mode=fMode||S.mode||"C";
+ $("fChar").innerHTML=CH.map(([id,n])=>`<option value="${id}"${id===fChar?" selected":""}>${id===S.cur?"自分：":""}${esc(n)}</option>`).join("");
+ document.querySelectorAll("#fMode button").forEach(b=>b.classList.toggle("on",b.dataset.m===mode));
+ $("fCats").innerHTML=FCATS.map(([k,v])=>`<button type="button" data-c="${k}" class="${k===fCat?"on":""}">${v}</button>`).join("");
+ const rs=rowsOf(fChar);
+ if(!rs){$("fList").innerHTML=`<div class="empty fempty">技データがまだありません。設定の「技データ」でファイルを読み込むと出ます。</div>`;$("fLegend").textContent="";return}
+ const q=$("fSearch").value.trim(),al=(S.c[fChar]&&S.c[fChar].alias)||{},srt=$("fSort").value;
+ let xs=rs.map((r,i)=>({r,i,a:al[akey(r)]||""})).filter(({r,a})=>(fCat==="all"||r.g===fCat)&&(mode==="M"?(r.m||r.mo):!r.mo)&&(!q||(r.n+a+r.i+r.m).includes(q)));
+ if(srt==="s")xs.sort((x,y)=>(num(x.r.s)??999)-(num(y.r.s)??999));
+ if(srt==="b")xs.sort((x,y)=>(num(y.r.b)??-999)-(num(x.r.b)??-999));
+ let g="",h="";
+ xs.forEach(({r,i,a})=>{if(srt==="o"&&fCat==="all"&&r.g!==g){g=r.g;h+=`<h3 class="fgh">${esc(g)}</h3>`}
+  const inp=mode==="M"?r.m:r.i,op=fOpen===i;
+  h+=`<div class="frow" data-fi="${i}" role="button" tabindex="0" aria-expanded="${op}"><span class="fn"><b>${esc(a?a+"（"+r.n+"）":r.n)}</b>${inp||r.cd?`<small>${esc((r.cd?"（"+r.cd+"）":"")+inp)}</small>`:""}</span><span class="fv">${esc(r.s||"—")}</span><span class="fv${bCls(r.b)}">${esc(fmt(r.b)||"—")}</span><span class="fv${bCls(r.h)}">${esc(fmt(r.h)||"—")}</span>${op?fdet(r):""}</div>`});
+ $("fList").innerHTML=h||`<div class="empty fempty">見つかりません</div>`;
+ $("fLegend").innerHTML=`ガード・ヒットの数字：<span class="up">緑のプラス</span>は自分が先に動ける。<span class="down">赤</span>は-4以下（反撃されやすい目安）。D＝ダウン。<br>出典：公式サイトのフレーム表（${esc(FD.got||"")}に取得）。`;
+};
+$("fChar").addEventListener("change",e=>{fChar=e.target.value;fOpen=-1;drawFrame()});
+$("fMode").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;fMode=b.dataset.m;fOpen=-1;drawFrame()});
+$("fCats").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;fCat=b.dataset.c;fOpen=-1;drawFrame()});
+$("fSearch").addEventListener("input",()=>{fOpen=-1;drawFrame()});
+$("fSort").addEventListener("change",()=>{fOpen=-1;drawFrame()});
+const fTap=e=>{const r=e.target.closest(".frow[data-fi]");if(!r)return;const i=+r.dataset.fi;fOpen=fOpen===i?-1:i;drawFrame()};
+$("fList").addEventListener("click",fTap);
+$("fList").addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();fTap(e)}});
+
+// ===== 技データの読み込み =====
+const fdInfo=()=>{if(!FD){$("fdStatus").textContent="まだ入っていません（イングリッドの技は最初から入っています）。";$("fdClear").hidden=true;return}
+ $("fdStatus").textContent=`${Object.keys(FD.c).length}キャラ分が入っています（公式フレーム表から ${FD.got||"?"} に作成。${FDfrom==="file"?"アプリに入っている分":"このスマホに読み込んだ分"}）。`;$("fdClear").hidden=FDfrom!=="local"};
+const loadFD=async()=>{
+ try{const r=await fetch("data/sf6-frames.json",{cache:"no-cache"});if(r.ok){const d=await r.json();if(d&&d.c&&d.G){FD=d;FDfrom="file"}}}catch(e){}
+ if(!FD){try{const d=JSON.parse(localStorage.getItem(FKEY)||"null");if(d&&d.c&&d.G){FD=d;FDfrom="local"}}catch(e){}}
+ resetFD();fdInfo();if(!$("v-frame").hidden)drawFrame();if(B)drawB();
+};
+$("fdLoad").addEventListener("click",()=>$("fdFile").click());
+$("fdFile").addEventListener("change",async()=>{const f=$("fdFile").files[0];if(!f)return;
+ try{const d=JSON.parse(await f.text());if(!d||!d.c||!d.G)throw 0;
+  let ok=true;try{localStorage.setItem(FKEY,JSON.stringify(d))}catch(e){ok=false}
+  FD=d;FDfrom="local";resetFD();fdInfo();alert(ok?`技データを読み込みました（${Object.keys(d.c).length}キャラ）`:"読み込みましたが、スマホの保存場所に入りきらず、次に開いたときは消えています。");
+ }catch(e){alert("このファイルは技データではないようです。")}
+ $("fdFile").value=""});
+$("fdClear").addEventListener("click",()=>{if(!confirm("読み込んだ技データを消しますか？（コンボ帳などの記録は消えません）"))return;try{localStorage.removeItem(FKEY)}catch(e){}FD=null;FDfrom="";resetFD();fdInfo()});
+
+// ===== バックアップ =====
+$("bkOut").addEventListener("click",()=>{const d=new Date();const b=new Blob([JSON.stringify({app:"kakuge",v:1,at:d.toISOString(),S})],{type:"application/json"});
+ const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=`練習ノート_${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}.json`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000)});
+$("bkIn").addEventListener("click",()=>$("bkFile").click());
+$("bkFile").addEventListener("change",async()=>{const f=$("bkFile").files[0];if(!f)return;
+ try{const d=JSON.parse(await f.text());if(!d||d.app!=="kakuge"||!d.S||!d.S.c)throw 0;
+  if(confirm("今の記録を、このファイルの中身に置きかえますか？（今の記録は消えます）")){S=d.S;save();fChar=null;drawAll();alert("戻しました。")}
+ }catch(e){alert("このファイルはバックアップではないようです。")}
+ $("bkFile").value=""});
+
+// ===== 下のタブ =====
+document.querySelector("nav").addEventListener("click",e=>{const b=e.target.closest(".tab");if(!b||!b.dataset.v)return;
+ document.querySelectorAll(".tab").forEach(t=>t.classList.toggle("on",t===b));
+ ["home","book","frame","set"].forEach(v=>$("v-"+v).hidden=b.dataset.v!==v);
+ if(b.dataset.v==="book")drawBook();if(b.dataset.v==="frame")drawFrame();scrollTo(0,0)});
+// スマホのホーム画面に置いたとき、通信が無くても開けるようにする
+if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol)){try{navigator.serviceWorker.register("sw.js").catch(()=>{})}catch(e){}}
+// 記録がスマホの整理で消されにくくする
+try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{})}catch(e){}
+
+addEventListener("keydown",e=>{if(e.key!=="Escape")return;if($("asheet").classList.contains("on")){closeAlias();return}if(B)closeB()});
+drawAll();
+loadFD();
+}
+</script>
+</body>
+</html>
